@@ -3,7 +3,17 @@
 import { headers } from 'next/headers'
 import { z } from 'zod'
 import { requireContractor } from '@/lib/server/auth'
-import { getPushPublicKey, removePushSubscription, savePushSubscription } from '@/lib/server/push'
+import { getPushPublicKey, removePushSubscription, savePushSubscription, sendTestPush } from '@/lib/server/push'
+
+export async function sendTestPushAction(): Promise<{ delivered: number }> {
+  const session = await requireContractor()
+  try {
+    return { delivered: await sendTestPush(session.contractorId) }
+  } catch (error) {
+    console.error('Test push unavailable', error)
+    return { delivered: 0 }
+  }
+}
 
 const subscriptionSchema = z.object({
   endpoint: z.string().url().startsWith('https://').max(2000),

@@ -13,7 +13,7 @@ function urlBase64ToUint8Array(base64: string) {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0))
 }
 
-function pushSupported() {
+export function pushSupported() {
   return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 }
 
@@ -26,7 +26,7 @@ function snoozed() {
 }
 
 /** Subscribes this device and stores it on the server, so app notifications also reach the phone. */
-async function subscribeDevice() {
+export async function subscribeDevice() {
   const registration = await navigator.serviceWorker.register('/sw.js')
   await navigator.serviceWorker.ready
   let subscription = await registration.pushManager.getSubscription()
