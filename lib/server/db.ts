@@ -116,8 +116,26 @@ async function runMigrations() {
   }
   await getPool().query(SALE_RETURNS_DDL)
   await getPool().query(CONTRACTOR_PHOTOS_DDL)
+  await getPool().query(PUSH_SUBSCRIPTIONS_DDL)
   await runCatalogueSeeds(getPool())
 }
+
+// Kept in sync with database/schema.sql (phones that receive notification banners).
+const PUSH_SUBSCRIPTIONS_DDL = `CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  contractor_id BIGINT UNSIGNED NOT NULL,
+  endpoint_hash CHAR(64)        NOT NULL,
+  endpoint      TEXT            NOT NULL,
+  p256dh        VARCHAR(255)    NOT NULL,
+  auth          VARCHAR(255)    NOT NULL,
+  user_agent    VARCHAR(255)    NULL,
+  created_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_push_endpoint (endpoint_hash),
+  KEY idx_push_contractor (contractor_id),
+  CONSTRAINT fk_push_contractor FOREIGN KEY (contractor_id) REFERENCES contractors (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
 
 // Kept in sync with database/schema.sql (photos the admin uploads to a contractor's gallery).
 const CONTRACTOR_PHOTOS_DDL = `CREATE TABLE IF NOT EXISTS contractor_photos (

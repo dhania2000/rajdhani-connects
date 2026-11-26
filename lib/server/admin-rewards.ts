@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { execute, padCode, query, queryOne, withTransaction } from './db'
+import { queuePush } from './push'
 import { writeAudit } from './audit'
 import { postLedgerEntry } from './ledger'
 import { notifyContractor } from './rewards-engine'
@@ -463,6 +464,7 @@ export async function saveOffer(admin: AdminSession, offerId: number | null, inp
         [n.insertId, ...(input.audience === 'all' ? [] : recipients)],
         conn,
       )
+      queuePush(n.insertId)
     }
     await writeAudit(
       { actorType: 'admin', actorId: admin.adminId, action: offerId ? 'offer.updated' : 'offer.created', entityType: 'offer', entityId: id, summary: `${input.title} (${input.status})` },
@@ -508,6 +510,7 @@ export async function sendBroadcast(admin: AdminSession, input: z.infer<typeof b
       [n.insertId, ...(input.audience === 'all' ? [] : input.contractorIds)],
       conn,
     )
+    queuePush(n.insertId)
     await writeAudit({ actorType: 'admin', actorId: admin.adminId, action: 'notification.sent', entityType: 'notification', entityId: n.insertId, summary: `${input.title} -> ${r.affectedRows}` }, conn)
     return { ok: true as const, recipients: r.affectedRows }
   })

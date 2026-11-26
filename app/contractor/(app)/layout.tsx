@@ -1,5 +1,6 @@
 import { ContractorAppShell } from '@/components/contractor/layout/contractor-app-shell'
 import { InstallPrompt } from '@/components/contractor/layout/install-prompt'
+import { PushPrompt } from '@/components/contractor/layout/push-prompt'
 import { requireContractor } from '@/lib/server/auth'
 import { getContractorState } from '@/lib/server/contractor-app'
 
@@ -12,6 +13,7 @@ export default async function ContractorLayout({ children }: { children: React.R
     <ContractorAppShell initialState={initialState}>
       {children}
       <InstallPrompt />
+      <PushPrompt />
     </ContractorAppShell>
   )
 }

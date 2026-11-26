@@ -540,6 +540,22 @@ CREATE TABLE IF NOT EXISTS contractor_notification_preferences (
   CONSTRAINT fk_preferences_contractor FOREIGN KEY (contractor_id) REFERENCES contractors (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  contractor_id BIGINT UNSIGNED NOT NULL,
+  endpoint_hash CHAR(64)        NOT NULL,
+  endpoint      TEXT            NOT NULL,
+  p256dh        VARCHAR(255)    NOT NULL,
+  auth          VARCHAR(255)    NOT NULL,
+  user_agent    VARCHAR(255)    NULL,
+  created_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_push_endpoint (endpoint_hash),
+  KEY idx_push_contractor (contractor_id),
+  CONSTRAINT fk_push_contractor FOREIGN KEY (contractor_id) REFERENCES contractors (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS product_categories (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
   slug          VARCHAR(40)  NOT NULL,

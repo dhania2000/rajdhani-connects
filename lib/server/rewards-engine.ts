@@ -1,6 +1,7 @@
 import type { PoolConnection } from 'mysql2/promise'
 import { z } from 'zod'
 import { execute, isDuplicateKeyError, padCode, query, queryOne, withTransaction } from './db'
+import { queuePush } from './push'
 import { writeAudit } from './audit'
 import { InsufficientBalanceError, postLedgerEntry } from './ledger'
 import type { AdminSession } from './auth'
@@ -361,6 +362,7 @@ async function notify(
     conn,
   )
   await execute('INSERT INTO notification_recipients (notification_id, contractor_id) VALUES (?, ?)', [n.insertId, contractorId], conn)
+  queuePush(n.insertId)
 }
 
 export { notify as notifyContractor }
