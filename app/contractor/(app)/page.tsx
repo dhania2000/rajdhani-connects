@@ -22,7 +22,7 @@ export default async function ContractorHomePage() {
   return (
     <>
       <AppHeader />
-      <main className="flex flex-col">
+      <main className="flex flex-col bg-app-bg pt-5">
         <ContractorWelcomeCard />
         <div className="flex flex-col gap-7 bg-app-bg px-4 pt-5 pb-6">
           <RewardBalanceCard gifts={gifts} />
