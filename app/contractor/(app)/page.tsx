@@ -24,7 +24,7 @@ export default async function ContractorHomePage() {
       <AppHeader />
       <main className="flex flex-col">
         <ContractorWelcomeCard />
-        <div className="-mt-3 flex flex-col gap-7 rounded-t-[28px] bg-app-bg px-4 pt-5 pb-6">
+        <div className="flex flex-col gap-7 bg-app-bg px-4 pt-5 pb-6">
           <RewardBalanceCard gifts={gifts} />
           <QuickActionsGrid />
           <RecentActivity transactions={recent} />
