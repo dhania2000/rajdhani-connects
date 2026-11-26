@@ -631,8 +631,14 @@ export async function getDashboardMetrics() {
     points_available: number
     points_reserved: number
     tokens_available: number
+    points_issued: number
+    points_redeemed: number
+    rewards_distributed: number
   }>(
     `SELECT
+       (SELECT COALESCE(SUM(amount),0) FROM reward_transactions WHERE currency = 'points' AND entry_type IN ('earn','manual_credit')) AS points_issued,
+       (SELECT COALESCE(SUM(amount),0) FROM reward_transactions WHERE currency = 'points' AND entry_type = 'redeem') AS points_redeemed,
+       (SELECT COUNT(*) FROM redemption_requests WHERE status IN ('delivered','completed')) AS rewards_distributed,
        (SELECT COUNT(*) FROM contractors) AS contractors_total,
        (SELECT COUNT(*) FROM contractors WHERE account_status = 'active') AS contractors_active,
        (SELECT COUNT(*) FROM contractors WHERE account_status = 'pending_approval') AS contractors_pending,
@@ -671,7 +677,20 @@ export async function getDashboardMetrics() {
      LEFT JOIN contractors c ON l.actor_type = 'contractor' AND c.id = l.actor_id
      ORDER BY l.id DESC LIMIT 8`,
   )
-  return { counts: counts!, monthly, top, recent }
+  const registrations = await query<{
+    id: number
+    name: string
+    contractor_code: string
+    mobile: string
+    city: string | null
+    account_status: string
+    verification_status: string
+    created_at: string
+  }>(
+    `SELECT id, name, contractor_code, mobile, city, account_status, verification_status, created_at
+     FROM contractors ORDER BY id DESC LIMIT 6`,
+  )
+  return { counts: counts!, monthly, top, recent, registrations }
 }
 
 export async function listContractorOptions() {

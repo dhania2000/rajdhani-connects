@@ -31,11 +31,11 @@ function NavItem({ href, label, icon: Icon, active, collapsed, onNavigate }: { h
       className={cn(
         'group relative flex h-10 items-center gap-3 rounded-lg px-3 text-[13.5px] font-medium transition-colors',
         collapsed && 'justify-center px-0',
-        active ? 'bg-navy-active text-white' : 'text-white/65 hover:bg-white/[0.05] hover:text-white',
+        active ? 'bg-lavender text-brand-strong' : 'text-ink-muted hover:bg-app-bg hover:text-ink',
       )}
     >
-      {active ? <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-gold" aria-hidden="true" /> : null}
-      <Icon className={cn('size-[18px] shrink-0', active ? 'text-white' : 'text-white/55 group-hover:text-white')} aria-hidden="true" />
+      {active ? <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gold" aria-hidden="true" /> : null}
+      <Icon className={cn('size-[18px] shrink-0', active ? 'text-brand' : 'text-ink-muted group-hover:text-ink')} aria-hidden="true" />
       <span className={cn(collapsed && 'sr-only')}>{label}</span>
     </Link>
   )
@@ -66,19 +66,19 @@ function RewardsGroup({ collapsed, onExpandSidebar, onNavigate }: { collapsed?: 
         className={cn(
           'group relative flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[13.5px] font-medium transition-colors',
           collapsed && 'justify-center px-0',
-          inRewards ? 'bg-navy-active text-white' : 'text-white/65 hover:bg-white/[0.05] hover:text-white',
+          inRewards ? 'bg-lavender text-brand-strong' : 'text-ink-muted hover:bg-app-bg hover:text-ink',
         )}
       >
-        {inRewards ? <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-gold" aria-hidden="true" /> : null}
-        <Gift className={cn('size-[18px] shrink-0', inRewards ? 'text-white' : 'text-white/55 group-hover:text-white')} aria-hidden="true" />
+        {inRewards ? <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gold" aria-hidden="true" /> : null}
+        <Gift className={cn('size-[18px] shrink-0', inRewards ? 'text-brand' : 'text-ink-muted group-hover:text-ink')} aria-hidden="true" />
         <span className={cn('flex-1', collapsed && 'sr-only')}>Rewards Engine</span>
-        {collapsed ? null : <ChevronDown className={cn('size-4 text-white/50 transition-transform duration-200', open && 'rotate-180')} aria-hidden="true" />}
+        {collapsed ? null : <ChevronDown className={cn('size-4 text-ink-muted transition-transform duration-200', open && 'rotate-180')} aria-hidden="true" />}
       </button>
 
       <div className={cn('grid transition-[grid-template-rows] duration-200 ease-out', open && !collapsed ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
         <div className="overflow-hidden">
           <ul id="rewards-engine-submenu" className="relative mt-1 flex flex-col gap-0.5 pb-1 pl-[22px]">
-            <span className="absolute inset-y-1 left-[21px] w-px bg-white/10" aria-hidden="true" />
+            <span className="absolute inset-y-1 left-[21px] w-px bg-border" aria-hidden="true" />
             {REWARD_SECTIONS.map(({ slug, label, icon: Icon }) => {
               const href = rewardHref(slug)
               const active = isUnder(pathname, href)
@@ -91,7 +91,7 @@ function RewardsGroup({ collapsed, onExpandSidebar, onNavigate }: { collapsed?: 
                     aria-current={active ? 'page' : undefined}
                     className={cn(
                       'relative ml-2 flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[12.5px] transition-colors',
-                      active ? 'bg-white/[0.07] font-medium text-white' : 'text-white/55 hover:bg-white/[0.04] hover:text-white/90',
+                      active ? 'bg-app-bg font-semibold text-ink' : 'text-ink-muted hover:bg-app-bg hover:text-ink',
                     )}
                   >
                     {active ? <span className="absolute -left-[9px] top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-gold" aria-hidden="true" /> : null}
@@ -111,25 +111,28 @@ function RewardsGroup({ collapsed, onExpandSidebar, onNavigate }: { collapsed?: 
 function SidebarBody({ brand, logoUrl, collapsed, onExpand, onNavigate }: { brand: string; logoUrl?: string; collapsed?: boolean; onExpand?: () => void; onNavigate?: () => void }) {
   const pathname = usePathname()
   return (
-    <div className="flex h-full flex-col bg-navy text-white">
+    <div className="flex h-full flex-col border-r border-border bg-card text-ink">
       {/* pt-safe: on the iPhone home-screen app the page runs under the status bar. */}
-      <div className={cn('flex h-[calc(74px+var(--sa-top))] shrink-0 items-center gap-3 border-b border-white/[0.07] px-5 pt-[var(--sa-top)]', collapsed && 'justify-center px-0')}>
+      <div className={cn('flex h-[calc(74px+var(--sa-top))] shrink-0 items-center gap-3 border-b border-border px-5 pt-[var(--sa-top)]', collapsed && 'justify-center px-0')}>
         <BrandMark logoUrl={logoUrl} />
         <div className={cn('min-w-0', collapsed && 'sr-only')}>
-          <p className="truncate text-[13.5px] font-semibold leading-tight tracking-tight">{brand}</p>
-          <p className="mt-0.5 text-[11px] font-medium uppercase tracking-[0.14em] text-white/45">Admin Panel</p>
+          <p className="truncate text-[14px] font-semibold leading-tight tracking-tight text-navy">{brand}</p>
+          <p className="mt-0.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-gold-strong">Admin Console</p>
         </div>
       </div>
 
       <nav aria-label="Admin modules" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-5 [scrollbar-width:thin]">
-        <p className={cn('px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/35', collapsed && 'sr-only')}>Main menu</p>
+        <p className={cn('px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-muted/80', collapsed && 'sr-only')}>Main menu</p>
         <NavItem href="/admin/dashboard" label="Dashboard" icon={LayoutDashboard} active={isUnder(pathname, '/admin/dashboard')} collapsed={collapsed} onNavigate={onNavigate} />
         <RewardsGroup collapsed={collapsed} onExpandSidebar={onExpand} onNavigate={onNavigate} />
         <NavItem href="/admin/contractors" label="Contractor" icon={Users} active={isUnder(pathname, '/admin/contractors')} collapsed={collapsed} onNavigate={onNavigate} />
       </nav>
 
-      <div className={cn('shrink-0 border-t border-white/[0.07] px-5 py-4', collapsed && 'hidden')}>
-        <p className="text-[11px] text-white/40">Contractor Rewards Programme</p>
+      <div className={cn('shrink-0 p-3', collapsed && 'hidden')}>
+        <div className="rounded-xl border border-gold/30 bg-gold-soft/70 px-4 py-3">
+          <p className="text-[12px] font-semibold text-navy">Contractor Rewards Programme</p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-gold-strong">Rewards, contractors and claims in one place.</p>
+        </div>
       </div>
     </div>
   )
@@ -270,7 +273,7 @@ export function AdminShell({
               id="admin-search"
               name="q"
               placeholder="Search contractors"
-              className="h-9 w-56 rounded-lg border border-border bg-app-bg pl-9 pr-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-brand focus:bg-white xl:w-64"
+              className="h-10 w-60 rounded-xl border border-border bg-app-bg pl-9 pr-3 text-sm text-ink outline-none transition-all placeholder:text-ink-muted focus:border-brand focus:bg-white focus:ring-3 focus:ring-brand/15 xl:w-72"
             />
           </form>
 
@@ -338,7 +341,7 @@ export function AdminShell({
           </DropdownMenu>
         </header>
 
-        <main className="mx-auto flex w-full max-w-[1440px] min-w-0 flex-1 flex-col gap-6 p-3 sm:p-4 lg:p-6">{children}</main>
+        <main className="mx-auto flex w-full max-w-[1440px] min-w-0 flex-1 flex-col gap-6 p-3 sm:p-5 lg:px-8 lg:py-7">{children}</main>
       </div>
       <Toaster position="top-right" theme="light" richColors closeButton />
       {/* Admin has no bottom tab bar, so the popup sits at the bottom (bottom-right on desktop). */}
