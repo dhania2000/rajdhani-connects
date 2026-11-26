@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { after } from 'next/server'
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 import { execute, query, queryOne } from './db'
 
 const PUSH_TABLES_DDL = [
