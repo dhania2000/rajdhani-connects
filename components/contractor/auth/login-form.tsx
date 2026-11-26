@@ -11,7 +11,20 @@ export function LoginForm() {
   return (
     <form action={formAction} className="flex flex-col gap-4">
       <AuthField id="identifier" label="Username or mobile number" autoComplete="username" inputMode="text" />
-      <AuthField id="password" label="Password" type="password" autoComplete="current-password" />
+      <AuthField
+        id="password"
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        labelAction={
+          <Link
+            href="/contractor/forgot-password"
+            className="text-sm font-medium text-brand underline-offset-2 hover:underline"
+          >
+            Forgot password?
+          </Link>
+        }
+      />
       <AuthError message={state.error} />
       <AuthSubmit pending={pending} label="Log in" pendingLabel="Logging in..." />
       <p className="text-center text-sm text-muted-foreground">
