@@ -1,5 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // One id per deployment, baked into both the browser bundle and the server.
+  // Installed iPhone apps compare them to detect that a newer version is live.
+  env: {
+    NEXT_PUBLIC_BUILD_ID:
+      process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || String(Date.now()),
+  },
   typescript: {
     ignoreBuildErrors: true,
   },
