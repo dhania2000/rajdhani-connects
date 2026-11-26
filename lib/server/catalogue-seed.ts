@@ -74,6 +74,14 @@ const SEEDS: { key: string; brand: string; products: SeedProduct[] }[] = [
       },
     ],
   },
+  {
+    key: 'seed_epoxy_products_v1',
+    brand: '',
+    products: [
+      { category: 'epoxy', name: 'Epoxy05', unit: 'per pack', points: 100, description: 'Epoxy tile grout.', order: 1 },
+      { category: 'epoxy', name: 'Epoxy01', unit: 'per pack', points: 50, description: 'Epoxy tile grout.', order: 2 },
+    ],
+  },
 ]
 
 interface SeedProduct {
@@ -102,13 +110,17 @@ const CATEGORY_DEFAULTS: Record<string, { name: string; image: string; order: nu
   marble: { name: 'Marble', image: '/images/products/marble.png', order: 4 },
   stone: { name: 'Stone', image: '/images/products/stone.png', order: 5 },
   other: { name: 'Other Products', image: '/images/products/other.png', order: 6 },
+  epoxy: { name: 'Epoxy', image: '/images/products/other.png', order: 7 },
 }
 
-/** Finds a category by its code, creating it (with the standard name/picture) if an admin removed it. */
+/** Finds a category by its code or standard name, creating it (with the standard name/picture) if missing. */
 async function categoryId(pool: Pool, slug: string) {
-  const [rows] = await pool.query<RowDataPacket[]>('SELECT id FROM product_categories WHERE slug = ? LIMIT 1', [slug])
-  if (rows[0]) return Number(rows[0].id)
   const d = CATEGORY_DEFAULTS[slug] ?? { name: slug, image: null, order: 99 }
+  const [rows] = await pool.query<RowDataPacket[]>(
+    'SELECT id FROM product_categories WHERE slug = ? OR name = ? ORDER BY slug = ? DESC LIMIT 1',
+    [slug, d.name, slug],
+  )
+  if (rows[0]) return Number(rows[0].id)
   const [r] = await pool.query<RowDataPacket[] & { insertId: number }>(
     "INSERT INTO product_categories (slug, name, image_url, display_order, status) VALUES (?, ?, ?, ?, 'active')",
     [slug, d.name, d.image, d.order],

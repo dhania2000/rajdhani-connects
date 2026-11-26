@@ -48,7 +48,7 @@ export default async function ContractorDetailPage({ params }: { params: Promise
   const from = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)
   const [perf, gifts, allProducts] = await Promise.all([getContractorPerformance(id, from, to), listGifts(), listProductOptions()])
   // Same product list as the contractors page's Assign Points: Tile Adhesive / Glue only.
-  const products = allProducts.filter((p) => p.categorySlug === 'adhesive')
+  const products = allProducts.filter((p) => p.categorySlug === 'adhesive' || p.categorySlug === 'epoxy' || /epoxy/i.test(p.category))
   const assignable = gifts.filter((g) => g.status === 'active')
 
   return (
