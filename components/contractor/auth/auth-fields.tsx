@@ -4,22 +4,36 @@ interface AuthFieldProps {
   type?: string
   autoComplete?: string
   inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode']
+  required?: boolean
+  maxLength?: number
+  autoCapitalize?: string
 }
 
-export function AuthField({ id, label, type = 'text', autoComplete, inputMode }: AuthFieldProps) {
+export function AuthField({
+  id,
+  label,
+  type = 'text',
+  autoComplete,
+  inputMode,
+  required = true,
+  maxLength,
+  autoCapitalize = 'none',
+}: AuthFieldProps) {
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium text-ink">
         {label}
+        {required ? null : <span className="ml-1 font-normal text-muted-foreground">(optional)</span>}
       </label>
       <input
         id={id}
         name={id}
         type={type}
-        required
+        required={required}
+        maxLength={maxLength}
         autoComplete={autoComplete}
         inputMode={inputMode}
-        autoCapitalize="none"
+        autoCapitalize={autoCapitalize}
         spellCheck={false}
         className="h-11 rounded-lg border border-border bg-white px-3 text-[15px] text-ink outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25"
       />

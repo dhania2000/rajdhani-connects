@@ -159,6 +159,70 @@ export async function createContractor(
   }
 }
 
+export const contractorSignupSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your full name.').max(120),
+  mobile,
+  city: optionalText(80),
+  area: optionalText(120),
+})
+
+export type ContractorSignupInput = z.infer<typeof contractorSignupSchema>
+
+// Self sign-up: the account stays pending until an admin approves it from the panel.
+export async function registerContractor(
+  input: ContractorSignupInput,
+  password: string,
+): Promise<{ ok: true; contractorId: number } | { ok: false; error: string }> {
+  const passwordHash = await hashPassword(password)
+  try {
+    return await withTransaction(async (conn) => {
+      const result = await execute(
+        `INSERT INTO contractors (name, mobile, area, city, joining_date, verification_status, account_status)
+         VALUES (?, ?, ?, ?, UTC_DATE(), 'pending', 'pending_approval')`,
+        [input.name, input.mobile, input.area, input.city],
+        conn,
+      )
+      const contractorId = result.insertId
+      const contractorCode = padCode('RTS-C-', contractorId, 5)
+      await execute('UPDATE contractors SET contractor_code = ? WHERE id = ?', [contractorCode, contractorId], conn)
+      await execute(
+        `INSERT INTO contractor_credentials (contractor_id, username, password_hash, must_change_password, password_changed_at)
+         VALUES (?, ?, ?, 0, UTC_TIMESTAMP())`,
+        [contractorId, input.mobile, passwordHash],
+        conn,
+      )
+      await execute('INSERT INTO contractor_notification_preferences (contractor_id) VALUES (?)', [contractorId], conn)
+      await execute(
+        `INSERT INTO reward_balances (contractor_id, currency, token_category_id) VALUES (?, 'points', 0)`,
+        [contractorId],
+        conn,
+      )
+      await execute(
+        `INSERT INTO contractor_verifications (contractor_id, action, note, admin_id) VALUES (?, 'submitted', 'Self sign-up', NULL)`,
+        [contractorId],
+        conn,
+      )
+      await writeAudit(
+        {
+          actorType: 'contractor',
+          actorId: contractorId,
+          action: 'contractor.signed_up',
+          entityType: 'contractor',
+          entityId: contractorId,
+          summary: `${input.name} (${contractorCode}) signed up and is awaiting approval`,
+        },
+        conn,
+      )
+      return { ok: true as const, contractorId }
+    })
+  } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return { ok: false, error: 'This mobile number is already registered. Please log in instead.' }
+    }
+    throw error
+  }
+}
+
 export async function updateContractorDetails(admin: AdminSession, contractorId: number, input: ContractorDetailsInput) {
   try {
     const result = await withTransaction(async (conn) => {

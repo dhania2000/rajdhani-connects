@@ -6,9 +6,12 @@ import { z } from 'zod'
 import {
   changeContractorPassword,
   destroySession,
+  ipIsThrottled,
   loginContractor,
   requireContractor,
+  startContractorSession,
 } from '@/lib/server/auth'
+import { contractorSignupSchema, registerContractor } from '@/lib/server/contractors'
 import { isDbConfigured } from '@/lib/server/db'
 import { passwordPolicyError } from '@/lib/server/passwords'
 import {
@@ -34,7 +37,35 @@ export async function contractorLoginAction(_prev: FormState, formData: FormData
   if (!identifier.trim() || !password) return { error: 'Enter your username or mobile number and password.' }
   const result = await loginContractor(identifier, password)
   if (!result.ok) return { error: result.error }
-  redirect(result.mustChangePassword ? '/contractor/change-password' : '/contractor')
+  redirect(
+    result.mustChangePassword
+      ? '/contractor/change-password'
+      : result.pendingApproval
+        ? '/contractor/pending'
+        : '/contractor',
+  )
+}
+
+export async function contractorSignupAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (!isDbConfigured()) return { error: 'The rewards server is not configured yet. Please contact the store.' }
+  if (await ipIsThrottled()) return { error: 'Too many attempts. Please wait a few minutes and try again.' }
+  const parsed = contractorSignupSchema.safeParse({
+    name: formData.get('name') ?? '',
+    mobile: formData.get('mobile') ?? '',
+    city: formData.get('city') ?? undefined,
+    area: formData.get('area') ?? undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Check your details and try again.' }
+  const password = String(formData.get('password') ?? '')
+  const confirm = String(formData.get('confirm') ?? '')
+  const policy = passwordPolicyError(password)
+  if (policy) return { error: policy }
+  if (password !== confirm) return { error: 'Passwords do not match.' }
+
+  const result = await registerContractor(parsed.data, password)
+  if (!result.ok) return { error: result.error }
+  await startContractorSession(result.contractorId)
+  redirect('/contractor/pending')
 }
 
 export async function contractorLogoutAction() {

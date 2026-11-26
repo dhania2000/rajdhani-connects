@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useActionState } from 'react'
 import { contractorLoginAction, type FormState } from '@/app/contractor/actions'
 import { AuthField, AuthError, AuthSubmit } from './auth-fields'
@@ -13,6 +14,12 @@ export function LoginForm() {
       <AuthField id="password" label="Password" type="password" autoComplete="current-password" />
       <AuthError message={state.error} />
       <AuthSubmit pending={pending} label="Log in" pendingLabel="Logging in..." />
+      <p className="text-center text-sm text-muted-foreground">
+        New contractor?{' '}
+        <Link href="/contractor/signup" className="font-semibold text-brand underline-offset-2 hover:underline">
+          Sign up
+        </Link>
+      </p>
     </form>
   )
 }

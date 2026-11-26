@@ -32,6 +32,7 @@ export interface ContractorSession {
   name: string
   username: string
   mustChangePassword: boolean
+  isApproved: boolean
 }
 
 export async function requestMeta() {
@@ -70,6 +71,10 @@ async function createSession(type: AccountType, accountId: number) {
     ],
   )
   await setSessionCookie(type, token)
+}
+
+export async function startContractorSession(contractorId: number) {
+  await createSession('contractor', contractorId)
 }
 
 export async function destroySession(type: AccountType) {
@@ -115,13 +120,20 @@ export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
 export const getContractorSession = cache(async (): Promise<ContractorSession | null> => {
   const tokenHash = await readSessionToken('contractor')
   if (!tokenHash) return null
-  const row = await queryOne<{ sid: number; id: number; name: string; username: string; must_change_password: number }>(
-    `SELECT s.id AS sid, c.id, c.name, cc.username, cc.must_change_password
+  const row = await queryOne<{
+    sid: number
+    id: number
+    name: string
+    username: string
+    must_change_password: number
+    account_status: string
+  }>(
+    `SELECT s.id AS sid, c.id, c.name, cc.username, cc.must_change_password, c.account_status
      FROM sessions s
      JOIN contractors c ON c.id = s.contractor_id
      JOIN contractor_credentials cc ON cc.contractor_id = c.id
      WHERE s.token_hash = ? AND s.account_type = 'contractor' AND s.revoked_at IS NULL
-       AND s.expires_at > UTC_TIMESTAMP() AND c.account_status = 'active'`,
+       AND s.expires_at > UTC_TIMESTAMP() AND c.account_status IN ('active', 'pending_approval')`,
     [tokenHash],
   )
   return row
@@ -131,9 +143,16 @@ export const getContractorSession = cache(async (): Promise<ContractorSession | 
         name: row.name,
         username: row.username,
         mustChangePassword: Boolean(row.must_change_password),
+        isApproved: row.account_status === 'active',
       }
     : null
 })
+
+export function contractorHomePath(session: ContractorSession) {
+  if (session.mustChangePassword) return '/contractor/change-password'
+  if (!session.isApproved) return '/contractor/pending'
+  return '/contractor'
+}
 
 export async function requireAdmin(options: { superAdmin?: boolean } = {}) {
   const session = await getAdminSession()
@@ -142,10 +161,11 @@ export async function requireAdmin(options: { superAdmin?: boolean } = {}) {
   return session
 }
 
-export async function requireContractor(options: { allowPasswordChange?: boolean } = {}) {
+export async function requireContractor(options: { allowPasswordChange?: boolean; allowPending?: boolean } = {}) {
   const session = await getContractorSession()
   if (!session) redirect('/contractor/login')
   if (session.mustChangePassword && !options.allowPasswordChange) redirect('/contractor/change-password')
+  if (!session.isApproved && !options.allowPending && !options.allowPasswordChange) redirect('/contractor/pending')
   return session
 }
 
@@ -173,7 +193,7 @@ async function recordAttempt(
   )
 }
 
-async function ipIsThrottled() {
+export async function ipIsThrottled() {
   const { ip } = await requestMeta()
   if (!ip) return false
   const row = await queryOne<{ n: number }>(
@@ -184,7 +204,9 @@ async function ipIsThrottled() {
   return (row?.n ?? 0) >= IP_MAX_FAILURES
 }
 
-export type LoginResult = { ok: true; mustChangePassword?: boolean } | { ok: false; error: string }
+export type LoginResult =
+  | { ok: true; mustChangePassword?: boolean; pendingApproval?: boolean }
+  | { ok: false; error: string }
 
 const GENERIC_ERROR = 'Invalid credentials. Please check and try again.'
 const THROTTLED_ERROR = 'Too many attempts. Please wait a few minutes and try again.'
@@ -324,10 +346,10 @@ export async function loginContractor(rawIdentifier: string, password: string): 
     return { ok: false, error: GENERIC_ERROR }
   }
 
-  if (row.account_status !== 'active') {
+  // Pending contractors may sign in; requireContractor keeps them on the approval screen.
+  if (row.account_status !== 'active' && row.account_status !== 'pending_approval') {
     await recordAttempt('contractor', identifier, row.contractor_id, false, `status_${row.account_status}`)
     const message: Record<string, string> = {
-      pending_approval: 'Your account is awaiting approval from Rajdhani Connects.',
       suspended: 'Your account is suspended. Please contact the store.',
       inactive: 'Your account is inactive. Please contact the store.',
       archived: 'Your account has been archived. Please contact the store.',
@@ -342,7 +364,11 @@ export async function loginContractor(rawIdentifier: string, password: string): 
   )
   await recordAttempt('contractor', identifier, row.contractor_id, true, null)
   await createSession('contractor', row.contractor_id)
-  return { ok: true, mustChangePassword: Boolean(row.must_change_password) }
+  return {
+    ok: true,
+    mustChangePassword: Boolean(row.must_change_password),
+    pendingApproval: row.account_status === 'pending_approval',
+  }
 }
 
 export async function changeContractorPassword(session: ContractorSession, current: string, next: string) {

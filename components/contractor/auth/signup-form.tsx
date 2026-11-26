@@ -1,0 +1,34 @@
+'use client'
+
+import Link from 'next/link'
+import { useActionState } from 'react'
+import { contractorSignupAction, type FormState } from '@/app/contractor/actions'
+import { AuthField, AuthError, AuthSubmit } from './auth-fields'
+
+export function SignupForm() {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(contractorSignupAction, {})
+
+  return (
+    <form action={formAction} className="flex flex-col gap-4">
+      <AuthField id="name" label="Full name" autoComplete="name" autoCapitalize="words" maxLength={120} />
+      <AuthField id="mobile" label="Mobile number" type="tel" autoComplete="tel-national" inputMode="numeric" maxLength={10} />
+      <div className="grid grid-cols-2 gap-3">
+        <AuthField id="city" label="City" autoComplete="address-level2" autoCapitalize="words" required={false} maxLength={80} />
+        <AuthField id="area" label="Area" autoCapitalize="words" required={false} maxLength={120} />
+      </div>
+      <AuthField id="password" label="Create password" type="password" autoComplete="new-password" />
+      <AuthField id="confirm" label="Confirm password" type="password" autoComplete="new-password" />
+      <p className="text-xs text-muted-foreground">
+        At least 8 characters with a letter and a number. Your mobile number will be your username.
+      </p>
+      <AuthError message={state.error} />
+      <AuthSubmit pending={pending} label="Sign up" pendingLabel="Creating account..." />
+      <p className="text-center text-sm text-muted-foreground">
+        Already have an account?{' '}
+        <Link href="/contractor/login" className="font-semibold text-brand underline-offset-2 hover:underline">
+          Log in
+        </Link>
+      </p>
+    </form>
+  )
+}
