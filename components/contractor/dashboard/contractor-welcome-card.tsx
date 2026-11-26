@@ -9,7 +9,7 @@ export function ContractorWelcomeCard() {
   const { profile, content, ranking, formatPts } = useContractor()
 
   return (
-    <section aria-label="Contractor" className="animate-fade-up flex items-center gap-4 bg-navy px-4 pt-2 pb-6">
+    <section aria-label="Contractor" className="animate-fade-up mx-4 mt-4 flex items-center gap-4 rounded-3xl bg-navy p-4 shadow-sm">
       <div className="rounded-full bg-gradient-to-br from-gold to-[#f3dca8] p-[2.5px]">
         <ContractorAvatar
           src={profile.avatarUrl}
