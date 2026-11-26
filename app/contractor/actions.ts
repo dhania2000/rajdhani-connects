@@ -11,7 +11,7 @@ import {
   requireContractor,
   startContractorSession,
 } from '@/lib/server/auth'
-import { contractorSignupSchema, registerContractor } from '@/lib/server/contractors'
+import { contractorSignupSchema, registerContractor, requestContractorPasswordReset } from '@/lib/server/contractors'
 import { isDbConfigured } from '@/lib/server/db'
 import { passwordPolicyError } from '@/lib/server/passwords'
 import {
@@ -28,6 +28,10 @@ import type { NotificationPreferences, PerformanceMetrics } from '@/lib/types'
 
 export interface FormState {
   error?: string
+}
+
+export interface ForgotPasswordState extends FormState {
+  sent?: boolean
 }
 
 export async function contractorLoginAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -66,6 +70,15 @@ export async function contractorSignupAction(_prev: FormState, formData: FormDat
   if (!result.ok) return { error: result.error }
   await startContractorSession(result.contractorId)
   redirect('/contractor/pending')
+}
+
+export async function forgotPasswordAction(_prev: ForgotPasswordState, formData: FormData): Promise<ForgotPasswordState> {
+  if (!isDbConfigured()) return { error: 'The rewards server is not configured yet. Please contact the store.' }
+  const mobileNumber = String(formData.get('mobile') ?? '').replace(/\D/g, '')
+  if (!/^[6-9]\d{9}$/.test(mobileNumber)) return { error: 'Enter your 10-digit registered mobile number.' }
+  if (await ipIsThrottled()) return { error: 'Too many attempts. Please wait a few minutes and try again.' }
+  await requestContractorPasswordReset(mobileNumber)
+  return { sent: true }
 }
 
 export async function contractorLogoutAction() {

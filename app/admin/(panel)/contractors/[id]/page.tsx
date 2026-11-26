@@ -81,6 +81,13 @@ export default async function ContractorDetailPage({ params }: { params: Promise
         {Number(c.must_change_password) ? <span className="text-xs text-ink-muted">Must change password on next login</span> : null}
       </div>
 
+      {c.reset_requested_at ? (
+        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span className="font-semibold">Password reset requested</span> on {fmtDate(c.reset_requested_at)}. Use{' '}
+          <span className="font-semibold">Reset password</span> below to set it back to the registered mobile number.
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Available points" value={fmtNumber(balance.available)} icon={Coins} tone="green" hint={`${fmtNumber(balance.pending)} pending`} />
         <StatCard label="Total earned" value={fmtNumber(balance.total_earned)} icon={Gift} hint={`${fmtNumber(balance.redeemed)} redeemed`} />

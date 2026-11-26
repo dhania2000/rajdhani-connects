@@ -82,6 +82,13 @@ async function runMigrations() {
   if (productPoints.length === 0) {
     await getPool().query('ALTER TABLE products ADD COLUMN reward_points BIGINT UNSIGNED NULL AFTER scheme_label')
   }
+  // Set when a contractor asks for a password reset from the login screen; cleared when the admin resets it.
+  const [resetRequested] = await getPool().query<RowDataPacket[]>(
+    "SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'contractor_credentials' AND column_name = 'reset_requested_at'",
+  )
+  if (resetRequested.length === 0) {
+    await getPool().query('ALTER TABLE contractor_credentials ADD COLUMN reset_requested_at DATETIME NULL')
+  }
   // Visualizer: flat texture image and real tile size for catalogue products.
   for (const [column, ddl] of [
     ['texture_url', 'ALTER TABLE products ADD COLUMN texture_url VARCHAR(500) NULL AFTER image_url'],

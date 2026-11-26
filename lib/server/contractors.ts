@@ -387,6 +387,27 @@ export async function setContractorPhoto(
   return { ok: true as const }
 }
 
+// Always resolves the same way so the form cannot be used to discover registered numbers.
+export async function requestContractorPasswordReset(mobileNumber: string) {
+  const contractor = await queryOne<{ id: number; name: string; contractor_code: string }>(
+    `SELECT c.id, c.name, c.contractor_code FROM contractors c
+     JOIN contractor_credentials cc ON cc.contractor_id = c.id
+     WHERE c.mobile = ? AND c.account_status <> 'archived'
+       AND (cc.reset_requested_at IS NULL OR cc.reset_requested_at < UTC_TIMESTAMP() - INTERVAL 10 MINUTE)`,
+    [mobileNumber],
+  )
+  if (!contractor) return
+  await execute('UPDATE contractor_credentials SET reset_requested_at = UTC_TIMESTAMP() WHERE contractor_id = ?', [contractor.id])
+  await writeAudit({
+    actorType: 'contractor',
+    actorId: contractor.id,
+    action: 'contractor.password_reset_requested',
+    entityType: 'contractor',
+    entityId: contractor.id,
+    summary: `${contractor.name} (${contractor.contractor_code}) requested a password reset`,
+  })
+}
+
 export async function resetContractorPassword(admin: AdminSession, contractorId: number) {
   const contractor = await queryOne<{ name: string; mobile: string; contractor_code: string; username: string }>(
     `SELECT c.name, c.mobile, c.contractor_code, cc.username
@@ -398,7 +419,8 @@ export async function resetContractorPassword(admin: AdminSession, contractorId:
   const hash = await hashPassword(temporaryPassword)
   await withTransaction(async (conn) => {
     await execute(
-      `UPDATE contractor_credentials SET password_hash = ?, must_change_password = 1, failed_attempts = 0, locked_until = NULL
+      `UPDATE contractor_credentials SET password_hash = ?, must_change_password = 1, failed_attempts = 0, locked_until = NULL,
+           reset_requested_at = NULL
        WHERE contractor_id = ?`,
       [hash, contractorId],
       conn,
@@ -626,11 +648,12 @@ export interface ContractorDetail {
   last_login_at: string | null
   locked: number
   failed_attempts: number
+  reset_requested_at: string | null
 }
 
 export async function getContractorDetail(id: number) {
   const contractor = await queryOne<ContractorDetail>(
-    `SELECT c.*, cc.username, cc.must_change_password, cc.last_login_at, cc.failed_attempts,
+    `SELECT c.*, cc.username, cc.must_change_password, cc.last_login_at, cc.failed_attempts, cc.reset_requested_at,
             (cc.locked_until IS NOT NULL AND cc.locked_until > UTC_TIMESTAMP()) AS locked
      FROM contractors c JOIN contractor_credentials cc ON cc.contractor_id = c.id WHERE c.id = ?`,
     [id],
