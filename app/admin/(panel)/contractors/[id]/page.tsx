@@ -8,6 +8,8 @@ import { FormDialog } from '@/components/admin/form-dialog'
 import { FormGrid, SelectInput, TextInput } from '@/components/admin/fields'
 import { ContractorFields } from '@/components/admin/contractors/contractor-fields'
 import { ContractorAppPanels } from '@/components/admin/contractors/contractor-app-panels'
+import { AssignPointsDialog } from '@/components/admin/contractors/assign-points-dialog'
+import { listProductOptions } from '@/lib/server/catalogue-admin'
 import { DataTable, EmptyState, fmtCurrency, fmtDate, fmtNumber, PageHeader, Panel, StatCard, StatusBadge, Td } from '@/components/admin/ui'
 import {
   adjustPointsAction,
@@ -44,7 +46,9 @@ export default async function ContractorDetailPage({ params }: { params: Promise
 
   const to = new Date().toISOString().slice(0, 10)
   const from = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)
-  const [perf, gifts] = await Promise.all([getContractorPerformance(id, from, to), listGifts()])
+  const [perf, gifts, allProducts] = await Promise.all([getContractorPerformance(id, from, to), listGifts(), listProductOptions()])
+  // Same product list as the contractors page's Assign Points: Tile Adhesive / Glue only.
+  const products = allProducts.filter((p) => p.categorySlug === 'adhesive' || p.categorySlug === 'epoxy' || /epoxy/i.test(p.category))
   const assignable = gifts.filter((g) => g.status === 'active')
 
   return (
@@ -58,12 +62,15 @@ export default async function ContractorDetailPage({ params }: { params: Promise
         title={c.name}
         description={`${c.contractor_code} \u00B7 ${c.mobile} \u00B7 Joined ${fmtDate(c.joining_date)}`}
         actions={
-          <FormDialog triggerLabel="Edit details" title="Edit contractor" variant="edit">
-            <ActionForm action={updateContractorAction} submitLabel="Save changes">
-              <input type="hidden" name="id" value={c.id} />
-              <ContractorFields c={c} />
-            </ActionForm>
-          </FormDialog>
+          <div className="flex flex-wrap items-center gap-2">
+            <FormDialog triggerLabel="Edit details" title="Edit contractor" variant="edit">
+              <ActionForm action={updateContractorAction} submitLabel="Save changes">
+                <input type="hidden" name="id" value={c.id} />
+                <ContractorFields c={c} />
+              </ActionForm>
+            </FormDialog>
+            <AssignPointsDialog contractor={{ id: c.id, name: c.name, mobile: c.mobile }} products={products} />
+          </div>
         }
       />
 
@@ -73,6 +80,13 @@ export default async function ContractorDetailPage({ params }: { params: Promise
         {Number(c.locked) ? <StatusBadge status="suspended" /> : null}
         {Number(c.must_change_password) ? <span className="text-xs text-ink-muted">Must change password on next login</span> : null}
       </div>
+
+      {c.reset_requested_at ? (
+        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span className="font-semibold">Password reset requested</span> on {fmtDate(c.reset_requested_at)}. Use{' '}
+          <span className="font-semibold">Reset password</span> below to set it back to the registered mobile number.
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Available points" value={fmtNumber(balance.available)} icon={Coins} tone="green" hint={`${fmtNumber(balance.pending)} pending`} />
