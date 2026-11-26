@@ -1,15 +1,13 @@
 'use client'
 
-import { FileText, Gift, Hammer, Landmark, Users, Wand2 } from 'lucide-react'
+import { FileText, Gift, Hammer, Landmark, Wand2 } from 'lucide-react'
 import { useContractor } from '@/components/contractor/contractor-store'
 import { QuickActionCard, type QuickAction } from './quick-action-card'
 
-type TileKey = 'sales' | 'rewards' | 'claim' | 'catalogue' | 'offers' | 'ledger' | 'visualizer'
+type TileKey = 'rewards' | 'catalogue' | 'offers' | 'ledger' | 'visualizer'
 
 const TILE_STYLE: Record<TileKey, Omit<QuickAction, 'title' | 'subtitle'>> = {
-  sales: { href: '/contractor/sales', icon: Users, color: '#11B981' },
   rewards: { href: '/contractor/rewards', icon: Gift, color: '#F59E0B' },
-  claim: { href: '/contractor/rewards/catalogue', icon: Gift, color: '#A855F7' },
   catalogue: { href: '/contractor/catalogue', icon: FileText, color: '#1976F3' },
   offers: { href: '/contractor/offers', icon: Hammer, color: '#F59E0B' },
   ledger: { href: '/contractor/ledger', icon: Landmark, color: '#0EA5E9' },

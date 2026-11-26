@@ -27,18 +27,25 @@ export function GiftCard({ gift, availablePoints }: { gift: Gift; availablePoint
         <h3 className="text-sm font-semibold text-ink">{gift.name}</h3>
         <p className="text-[13px] font-bold text-brand">{formatPts(gift.points)}</p>
         <p className={cn('text-[11px] font-medium', avail.className)}>{avail.label}</p>
-        <Link
-          href={`/contractor/rewards/catalogue/${gift.id}`}
-          className={cn(
-            'mt-auto flex h-8 items-center justify-center rounded-md text-[13px] font-semibold transition-colors',
-            affordable && inStock
-              ? 'bg-brand-strong text-white hover:bg-brand'
-              : 'border border-border bg-white text-ink-muted hover:text-ink',
-          )}
-          aria-label={`${affordable && inStock ? 'Redeem' : 'View'} ${gift.name}`}
-        >
-          {affordable && inStock ? 'Redeem' : 'View details'}
-        </Link>
+        {affordable && inStock ? (
+          <Link
+            href={`/contractor/rewards/catalogue/${gift.id}`}
+            className="mt-auto flex h-8 items-center justify-center rounded-md bg-brand-strong text-[13px] font-semibold text-white transition-colors hover:bg-brand"
+            aria-label={`Claim ${gift.name} now`}
+          >
+            Claim Now
+          </Link>
+        ) : (
+          <p className="mt-auto flex min-h-8 items-center justify-center rounded-md border border-dashed border-border bg-muted/40 px-2 py-1 text-center text-[12px] font-medium text-ink-muted">
+            {inStock ? (
+              <span>
+                <span className="font-bold text-brand">{formatPts(gift.points - availablePoints)}</span> more required
+              </span>
+            ) : (
+              'Currently out of stock'
+            )}
+          </p>
+        )}
       </div>
     </article>
   )
