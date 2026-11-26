@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { BellRing, Send } from 'lucide-react'
-import { toast } from 'sonner'
 import { sendTestPushAction } from '@/app/contractor/push-actions'
 import { pushSupported, subscribeDevice } from '@/components/contractor/layout/push-notification-prompt'
 import { cn } from '@/lib/utils'
@@ -34,6 +33,11 @@ const statusText: Record<Status, string> = {
 export function PhoneNotificationsCard() {
   const [status, setStatus] = useState<Status>('loading')
   const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const toast = {
+    success: (text: string) => setMessage({ ok: true, text }),
+    error: (text: string) => setMessage({ ok: false, text }),
+  }
 
   useEffect(() => {
     const current = readStatus()
@@ -111,6 +115,12 @@ export function PhoneNotificationsCard() {
           </p>
         </div>
       </div>
+
+      {message && (
+        <p role="status" className={cn('mt-3 rounded-lg px-3 py-2 text-[12px] font-medium', message.ok ? 'bg-[#047857]/10 text-[#047857]' : 'bg-danger/10 text-danger')}>
+          {message.text}
+        </p>
+      )}
 
       {status === 'off' && (
         <button
