@@ -18,7 +18,7 @@ const tabs: Tab[] = [
 ]
 
 const itemClass =
-  'flex h-full flex-col items-center justify-center gap-1 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand'
+  'group flex h-full min-h-14 flex-col items-center justify-center gap-1 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand rounded-xl'
 
 export function BottomNavigation() {
   const pathname = usePathname()
@@ -26,33 +26,37 @@ export function BottomNavigation() {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[420px] border-t border-border bg-white pb-safe"
+      className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-border bg-white/95 pb-safe backdrop-blur-md"
     >
-      <ul className="grid h-16 grid-cols-5">
+      <ul className="grid h-[4.75rem] grid-cols-5 px-1.5">
         {tabs.map(({ href, label, icon: Icon, match, external, ariaLabel }) => {
           const active = match ? match(pathname) : false
+          const isCall = external
           const content = (
             <>
-              <Icon
-                className="size-[22px]"
-                strokeWidth={2}
-                fill={active ? 'currentColor' : 'none'}
-                fillOpacity={active ? 0.9 : 0}
-              />
-              <span className={cn(active && 'font-semibold')}>{label}</span>
+              <span
+                className={cn(
+                  'flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200',
+                  active && 'bg-lavender',
+                  isCall && 'bg-success/10 text-success',
+                )}
+              >
+                <Icon className="size-[22px]" strokeWidth={active ? 2.2 : 1.8} />
+              </span>
+              <span className={cn(active ? 'font-semibold text-brand' : isCall ? 'font-semibold text-success' : '')}>{label}</span>
             </>
           )
           return (
-            <li key={href}>
+            <li key={href} className="flex items-center">
               {external ? (
-                <a href={href} aria-label={ariaLabel} className={cn(itemClass, 'text-[#7a8199] hover:text-ink')}>
+                <a href={href} aria-label={ariaLabel} className={cn(itemClass, 'press w-full text-ink-muted')}>
                   {content}
                 </a>
               ) : (
                 <Link
                   href={href}
                   aria-current={active ? 'page' : undefined}
-                  className={cn(itemClass, active ? 'text-brand' : 'text-[#7a8199] hover:text-ink')}
+                  className={cn(itemClass, 'press w-full', active ? 'text-brand' : 'text-ink-muted hover:text-ink')}
                 >
                   {content}
                 </Link>

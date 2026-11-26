@@ -2,9 +2,8 @@
 
 import { useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { CheckCircle2, ChevronRight, Target } from 'lucide-react'
+import { CheckCircle2, ChevronRight, Gift, Sparkles } from 'lucide-react'
 import { useContractor } from '@/components/contractor/contractor-store'
-import { GiftBoxIcon } from '@/components/contractor/shared/gift-box-icon'
 
 export interface GoalGift {
   id: string
@@ -17,26 +16,35 @@ export function RewardBalanceCard({ gifts = [] }: { gifts?: GoalGift[] }) {
   const { availablePoints, content, formatPts } = useContractor()
 
   return (
-    <section
-      aria-label={content.rewardCardTitle}
-      className="relative overflow-hidden rounded-xl border border-[#cfc0f5] bg-gradient-to-br from-[#efe4ff] via-[#f3ebff] to-[#e9defc]"
-    >
-      <div className="flex items-center gap-3 px-4 py-3.5 max-[340px]:gap-2 max-[340px]:px-3">
-        <GiftBoxIcon className="size-[52px] shrink-0 max-[340px]:size-11" />
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold text-ink">{content.rewardCardTitle}</p>
-          <p className="text-[26px] leading-tight font-extrabold tracking-tight text-ink">{formatPts(availablePoints)}</p>
-          <div className="flex items-end justify-between gap-2">
-            <p className="text-[12px] whitespace-nowrap text-ink-muted max-[340px]:text-[11px]">(Available Value)</p>
-            <Link
-              href="/contractor/rewards/catalogue"
-              className="-mt-3 inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-brand-strong pr-2.5 pl-3.5 text-[13px] max-[340px]:pl-2.5 max-[340px]:text-[12px] font-semibold text-white shadow-sm transition-colors hover:bg-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            >
-              {content.redeemButtonText}
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </Link>
+    <section aria-label={content.rewardCardTitle} className="animate-fade-up flex flex-col gap-4">
+      <div className="relative overflow-hidden rounded-3xl bg-white p-5 shadow-soft ring-1 ring-border">
+        <div
+          className="pointer-events-none absolute -top-16 -right-16 size-48 rounded-full bg-gradient-to-br from-gold/25 to-transparent"
+          aria-hidden="true"
+        />
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-[14px] font-semibold text-ink-muted">
+              <Sparkles className="size-4 text-gold" aria-hidden="true" />
+              {content.rewardCardTitle}
+            </p>
+            <p className="mt-1 text-[40px] leading-none font-extrabold tracking-tight text-navy tabular-nums max-[360px]:text-[34px]">
+              {formatPts(availablePoints)}
+            </p>
+            <p className="mt-1.5 text-[13px] text-ink-muted">Available to spend on gifts</p>
           </div>
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gold-soft text-gold-strong" aria-hidden="true">
+            <Gift className="size-7" strokeWidth={1.8} />
+          </span>
         </div>
+        <Link
+          href="/contractor/rewards/catalogue"
+          className="press relative mt-5 flex h-14 items-center justify-center gap-2 rounded-2xl bg-brand text-[16px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(81,56,217,0.7)] transition-colors hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          <Gift className="size-5" aria-hidden="true" />
+          {content.redeemButtonText}
+          <ChevronRight className="size-5" aria-hidden="true" />
+        </Link>
       </div>
       {gifts.length > 0 ? <GiftGoals gifts={gifts} available={availablePoints} formatPts={formatPts} /> : null}
     </section>
@@ -108,23 +116,23 @@ function GiftGoals({ gifts, available, formatPts }: { gifts: GoalGift[]; availab
   const copies = loop ? [0, 1] : [0]
 
   return (
-    <div className="border-t border-[#d9ccf7] bg-white/55 pt-2.5 pb-3">
-      <p className="flex items-center gap-1.5 px-4 text-[12px] font-semibold text-ink max-[340px]:px-3">
-        <Target className="size-3.5 text-brand" aria-hidden="true" />
-        Gifts you can win
+    <div>
+      <div className="flex items-center justify-between gap-2 px-1">
+        <h2 className="text-[17px] font-bold tracking-tight text-navy">Gifts you can win</h2>
         {ready > 0 ? (
-          <span className="ml-auto rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
-            {ready} ready to redeem
+          <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-[12px] font-semibold text-success">
+            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+            {ready} ready
           </span>
         ) : null}
-      </p>
+      </div>
       <div
         ref={scroller}
-        className="mt-2 overflow-x-auto px-4 [scrollbar-width:none] max-[340px]:px-3 [&::-webkit-scrollbar]:hidden"
+        className="-mx-4 mt-3 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Gifts and the points still needed"
         role="region"
       >
-        <ul ref={listRef} className="flex w-max gap-2">
+        <ul ref={listRef} className="flex w-max gap-3 pb-1">
           {copies.map((copy) =>
             sorted.map((g) => (
               <GiftGoalCard key={`${copy}-${g.id}`} gift={g} available={available} formatPts={formatPts} hidden={copy === 1} />
@@ -156,27 +164,32 @@ function GiftGoalCard({
       <Link
         href={`/contractor/rewards/catalogue/${encodeURIComponent(gift.id)}`}
         tabIndex={hidden ? -1 : undefined}
-        className="flex w-[168px] items-center gap-2 rounded-lg border border-[#e2d8fa] bg-white p-2 shadow-xs transition-colors hover:border-brand/40"
+        className="press flex w-[164px] flex-col overflow-hidden rounded-2xl bg-white shadow-soft ring-1 ring-border transition-shadow hover:ring-brand/30"
         aria-label={ready ? `${gift.name}: ready to redeem` : `${gift.name}: ${formatPts(away)} more needed`}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={gift.image} alt="" loading="lazy" className="size-10 shrink-0 rounded-md bg-white object-contain" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[12px] font-semibold text-ink" title={gift.name}>
+        <div className="relative flex aspect-[4/3] items-center justify-center bg-[#f6f4ef]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={gift.image} alt="" loading="lazy" className="size-full object-contain p-3" />
+          {ready && (
+            <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-success px-2 py-0.5 text-[11px] font-semibold text-white">
+              <CheckCircle2 className="size-3" aria-hidden="true" />
+              Ready
+            </span>
+          )}
+        </div>
+        <div className="flex flex-col gap-1.5 p-3">
+          <p className="truncate text-[14px] font-semibold text-ink" title={gift.name}>
             {gift.name}
           </p>
           {ready ? (
-            <p className="flex items-center gap-1 text-[11px] font-semibold text-success">
-              <CheckCircle2 className="size-3" aria-hidden="true" />
-              Ready to redeem
-            </p>
+            <p className="text-[12px] font-semibold text-success">Claim now</p>
           ) : (
-            <p className="text-[11px] text-ink-muted">
-              <strong className="text-brand-strong">{formatPts(away)}</strong> to go
+            <p className="text-[12px] text-ink-muted">
+              <strong className="font-bold text-brand tabular-nums">{formatPts(away)}</strong> to go
             </p>
           )}
-          <div className="mt-1 h-1 overflow-hidden rounded-full bg-[#e6dcfa]">
-            <div className={ready ? 'h-full rounded-full bg-success' : 'h-full rounded-full bg-gradient-to-r from-brand to-brand-strong'} style={{ width: `${pct}%` }} />
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="presentation">
+            <div className={ready ? 'h-full rounded-full bg-success' : 'h-full rounded-full bg-brand'} style={{ width: `${pct}%` }} />
           </div>
         </div>
       </Link>

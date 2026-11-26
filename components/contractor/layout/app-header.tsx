@@ -9,20 +9,28 @@ export function AppHeader() {
   const { unreadCount, content } = useContractor()
 
   return (
-    <header className="sticky top-0 z-30 bg-gradient-to-b from-navy to-navy-2 pt-[env(safe-area-inset-top)]">
-      <div className="flex h-14 items-center justify-between gap-3 px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <BrandLogo className="size-9" src={content.logoUrl} />
-          <h1 className="truncate text-[17px] font-semibold tracking-tight text-white">{content.brandName}</h1>
+    <header className="sticky top-0 z-30 bg-navy pt-[env(safe-area-inset-top)]">
+      <div className="flex h-16 items-center justify-between gap-3 px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <BrandLogo className="size-10 rounded-xl" src={content.logoUrl} />
+          <div className="min-w-0">
+            <p className="truncate text-[17px] leading-tight font-bold tracking-tight text-white">{content.brandName}</p>
+            <p className="text-[11px] font-medium tracking-[0.14em] text-gold uppercase">Partner Rewards</p>
+          </div>
         </div>
         <Link
           href="/contractor/notifications"
-          className="relative -mr-1.5 flex size-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+          className="press relative flex size-12 items-center justify-center rounded-full bg-white/8 text-white ring-1 ring-white/10 transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         >
-          <Bell className="size-[22px]" strokeWidth={2} />
+          <Bell className="size-[22px]" strokeWidth={1.9} />
           {unreadCount > 0 && (
-            <span className="absolute top-2 right-2.5 size-2 rounded-full bg-warn ring-2 ring-navy" aria-hidden="true" />
+            <span
+              className="absolute -top-0.5 -right-0.5 flex min-w-5 items-center justify-center rounded-full bg-gold px-1 text-[11px] leading-5 font-bold text-navy ring-2 ring-navy"
+              aria-hidden="true"
+            >
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
           )}
         </Link>
       </div>

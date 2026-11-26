@@ -3,7 +3,7 @@
 @import 'shadcn/tailwind.css';
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
 
   --color-navy: var(--navy);
   --color-navy-2: var(--navy-2);
@@ -49,42 +49,129 @@
 
 :root {
   color-scheme: light;
-  --navy: #141b3d;
-  --navy-2: #20294f;
-  --brand: #4934cc;
-  --brand-strong: #4934cc;
-  --lavender: #f0e6ff;
-  --app-bg: #f5f6fa;
-  --ink: #18213f;
-  --ink-muted: #727c94;
-  --success: #15966a;
-  --warn: #d58a25;
-  --info: #1976f3;
-  --danger: #d94c4c;
-  --gold-soft: #f6efe0;
-  --gold: #c8ad72;
-  --gold-strong: #8a6f33;
-  --navy-active: #303b68;
+  /* Rajdhani premium palette: Midnight Navy, Royal Purple, Soft Ivory, Champagne Gold, Slate, Success Green */
+  --navy: #182343;
+  --navy-2: #232f58;
+  --brand: #5138d9;
+  --brand-strong: #4329c4;
+  --lavender: #efebfd;
+  --app-bg: #faf9f6;
+  --ink: #182343;
+  /* Slate #7B849B deepened slightly so small text keeps 4.5:1 contrast on ivory */
+  --ink-muted: #646d86;
+  --success: #149b70;
+  --warn: #c98a1f;
+  --info: #2f6fe0;
+  --danger: #d14343;
+  --gold-soft: #f8f0de;
+  --gold: #d6a64f;
+  --gold-strong: #8a6420;
+  --navy-active: #2d3a68;
 
-  --background: #f5f6fa;
-  --foreground: #18213f;
+  --background: #faf9f6;
+  --foreground: #182343;
   --card: #ffffff;
-  --card-foreground: #18213f;
+  --card-foreground: #182343;
   --popover: #ffffff;
-  --popover-foreground: #18213f;
-  --primary: #4934cc;
+  --popover-foreground: #182343;
+  --primary: #5138d9;
   --primary-foreground: #ffffff;
-  --secondary: #f0e6ff;
-  --secondary-foreground: #4934cc;
-  --muted: #eef0f6;
-  --muted-foreground: #727c94;
-  --accent: #f1effc;
-  --accent-foreground: #4934cc;
-  --destructive: #d94c4c;
-  --border: #e7eaf1;
-  --input: #e7eaf1;
-  --ring: #4934cc;
-  --radius: 0.625rem;
+  --secondary: #efebfd;
+  --secondary-foreground: #4329c4;
+  --muted: #f1efea;
+  --muted-foreground: #646d86;
+  --accent: #f3f0fd;
+  --accent-foreground: #4329c4;
+  --destructive: #d14343;
+  --border: #ebe8e1;
+  --input: #e3e0d8;
+  --ring: #5138d9;
+  --radius: 0.875rem;
+}
+
+@utility shadow-soft {
+  box-shadow:
+    0 1px 2px rgba(24, 35, 67, 0.04),
+    0 6px 20px -8px rgba(24, 35, 67, 0.12);
+}
+
+@utility press {
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+@keyframes rc-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rc-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes rc-confetti {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+@keyframes rc-shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@utility animate-fade-up {
+  animation: rc-fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-pop {
+  animation: rc-pop 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: rc-shimmer 2.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
 }
 
 @layer base {

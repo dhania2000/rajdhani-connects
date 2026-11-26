@@ -7,6 +7,7 @@ import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import type { Gift, RewardClaim } from '@/lib/types'
 import { useContractor } from '@/components/contractor/contractor-store'
 import { ConfirmationDialog } from '@/components/contractor/shared/confirmation-dialog'
+import { ConfettiBurst } from '@/components/contractor/shared/confetti-burst'
 import { availabilityLabel } from './gift-card'
 import { cn } from '@/lib/utils'
 
@@ -49,20 +50,21 @@ export function ClaimRewardView({ gift }: { gift: Gift }) {
 
   if (success) {
     return (
-      <main className="flex flex-col items-center gap-3 p-6 text-center">
-        <span className="mt-6 flex size-16 items-center justify-center rounded-full bg-success/10 text-success">
-          <CheckCircle2 className="size-9" aria-hidden="true" />
+      <main className="relative flex flex-col items-center gap-3 overflow-hidden p-6 text-center" role="status">
+        <ConfettiBurst />
+        <span className="animate-pop mt-8 flex size-20 items-center justify-center rounded-full bg-success text-white shadow-[0_12px_30px_-10px_rgba(20,155,112,0.7)]">
+          <CheckCircle2 className="size-10" aria-hidden="true" />
         </span>
-        <h2 className="text-lg font-bold text-ink">Request submitted</h2>
-        <p className="text-sm text-ink-muted">
+        <h2 className="mt-2 text-[22px] font-bold tracking-tight text-navy">Gift request sent!</h2>
+        <p className="text-[15px] leading-relaxed text-ink-muted">
           Your request <span className="font-semibold text-ink">{success.id}</span> for {gift.name} has been recorded.{' '}
           {formatPts(gift.points)} were reserved from your balance. The store will review it and contact you for handover.
         </p>
-        <div className="mt-3 grid w-full grid-cols-2 gap-2.5">
-          <Link href="/contractor/rewards/catalogue" className="flex h-11 items-center justify-center rounded-lg border border-border bg-white text-sm font-semibold text-ink">
+        <div className="mt-4 grid w-full grid-cols-2 gap-3">
+          <Link href="/contractor/rewards/catalogue" className="press flex h-14 items-center justify-center rounded-2xl bg-white text-[15px] font-semibold text-ink ring-1 ring-border">
             More Gifts
           </Link>
-          <Link href="/contractor/rewards/claims" className="flex h-11 items-center justify-center rounded-lg bg-brand-strong text-sm font-semibold text-white">
+          <Link href="/contractor/rewards/claims" className="press flex h-14 items-center justify-center rounded-2xl bg-brand text-[15px] font-semibold text-white">
             Track Claim
           </Link>
         </div>
@@ -127,7 +129,7 @@ export function ClaimRewardView({ gift }: { gift: Gift }) {
           setError(null)
           setOpen(true)
         }}
-        className="h-12 rounded-xl bg-brand-strong text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-brand disabled:cursor-not-allowed disabled:bg-[#c9c3e8]"
+        className="press h-14 rounded-2xl bg-brand text-[16px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(81,56,217,0.7)] transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-[#cbc5ea] disabled:shadow-none"
       >
         Confirm Redemption
       </button>
