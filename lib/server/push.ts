@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto'
 import { after } from 'next/server'
-import * as webpush from 'web-push'
+import * as webpushNamespace from 'web-push'
 import { execute, query, queryOne } from './db'
+
+// web-push is CommonJS: depending on the bundler its API is on the namespace or on `default`.
+const webpush = ((webpushNamespace as unknown as { default?: typeof webpushNamespace }).default ??
+  webpushNamespace) as typeof webpushNamespace
 
 const PUSH_TABLES_DDL = [
   `CREATE TABLE IF NOT EXISTS app_secrets (

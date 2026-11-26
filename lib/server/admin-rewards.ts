@@ -786,12 +786,23 @@ export async function getContractorPerformance(contractorId: number, from: strin
   }
 }
 
-export async function getAdminAlertCount() {
-  const row = await queryOne<{ total: number }>(
+export type AdminAlerts = { sales: number; redemptions: number; cartRequests: number }
+
+export async function getAdminAlerts(): Promise<AdminAlerts> {
+  const row = await queryOne<{ sales: number; redemptions: number; cart_requests: number }>(
     `SELECT
-       (SELECT COUNT(*) FROM reward_activities WHERE status = 'submitted') +
-       (SELECT COUNT(*) FROM redemption_requests WHERE status = 'requested') +
-       (SELECT COUNT(*) FROM product_enquiries WHERE status = 'new') AS total`,
+      (SELECT COUNT(*) FROM reward_activities WHERE status = 'submitted') AS sales,
+      (SELECT COUNT(*) FROM redemption_requests WHERE status = 'requested') AS redemptions,
+      (SELECT COUNT(*) FROM product_enquiries WHERE status = 'new') AS cart_requests`,
   )
-  return Number(row?.total ?? 0)
+  return {
+    sales: Number(row?.sales ?? 0),
+    redemptions: Number(row?.redemptions ?? 0),
+    cartRequests: Number(row?.cart_requests ?? 0),
+  }
+}
+
+export async function getAdminAlertCount() {
+  const a = await getAdminAlerts()
+  return a.sales + a.redemptions + a.cartRequests
 }
