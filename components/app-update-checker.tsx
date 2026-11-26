@@ -5,6 +5,8 @@ import { useEffect } from 'react'
 const CURRENT_VERSION = process.env.NEXT_PUBLIC_BUILD_ID ?? ''
 const CHECK_INTERVAL_MS = 2 * 60 * 1000
 const RELOADED_FOR_KEY = 'app-update-reloaded-for'
+const LAST_RELOAD_AT_KEY = 'app-update-last-reload-at'
+const RELOAD_COOLDOWN_MS = 10 * 60 * 1000
 
 function isTyping() {
   const el = document.activeElement
@@ -31,6 +33,10 @@ export function AppUpdateChecker() {
         if (version && version !== CURRENT_VERSION && (force || !isTyping())) {
           // Reload at most once per live version, so a bundle that never matches can't loop.
           if (sessionStorage.getItem(RELOADED_FOR_KEY) === version) return
+          // Never auto-reload more than once every 10 minutes, even across tabs or app restarts.
+          const lastReload = Number(localStorage.getItem(LAST_RELOAD_AT_KEY) || 0)
+          if (Date.now() - lastReload < RELOAD_COOLDOWN_MS) return
+          localStorage.setItem(LAST_RELOAD_AT_KEY, String(Date.now()))
           sessionStorage.setItem(RELOADED_FOR_KEY, version)
           navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {})
           window.location.reload()
@@ -45,10 +51,7 @@ export function AppUpdateChecker() {
     const onVisible = () => {
       if (document.visibilityState === 'visible') check(true)
     }
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) window.location.reload()
-      else check(true)
-    }
+    const onPageShow = () => check(true)
     const onFocus = () => check(false)
 
     document.addEventListener('visibilitychange', onVisible)
