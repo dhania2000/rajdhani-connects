@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 
 const CURRENT_VERSION = process.env.NEXT_PUBLIC_BUILD_ID ?? ''
 const CHECK_INTERVAL_MS = 2 * 60 * 1000
+const RELOADED_FOR_KEY = 'app-update-reloaded-for'
 
 function isTyping() {
   const el = document.activeElement
@@ -28,6 +29,9 @@ export function AppUpdateChecker() {
         if (!res.ok) return
         const { version } = (await res.json()) as { version?: string }
         if (version && version !== CURRENT_VERSION && (force || !isTyping())) {
+          // Reload at most once per live version, so a bundle that never matches can't loop.
+          if (sessionStorage.getItem(RELOADED_FOR_KEY) === version) return
+          sessionStorage.setItem(RELOADED_FOR_KEY, version)
           navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {})
           window.location.reload()
         }
