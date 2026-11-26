@@ -29,7 +29,7 @@ export function RewardBalanceCard({ gifts = [] }: { gifts?: GoalGift[] }) {
           <div className="flex items-end justify-between gap-2">
             <p className="text-[12px] whitespace-nowrap text-ink-muted max-[340px]:text-[11px]">(Available Value)</p>
             <Link
-              href="/contractor/rewards/catalogue?filter=redeemable"
+              href="/contractor/rewards/catalogue"
               className="-mt-3 inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-brand-strong pr-2.5 pl-3.5 text-[13px] max-[340px]:pl-2.5 max-[340px]:text-[12px] font-semibold text-white shadow-sm transition-colors hover:bg-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
               {content.redeemButtonText}

@@ -1,27 +1,19 @@
 'use client'
 
-import { useState } from 'react'
 import { Wallet } from 'lucide-react'
 import type { Gift } from '@/lib/types'
 import { useContractor } from '@/components/contractor/contractor-store'
-import { FilterChips } from '@/components/contractor/shared/filter-chips'
 import { EmptyState } from '@/components/contractor/shared/empty-state'
 import { GiftCard } from './gift-card'
 
-type Filter = 'all' | 'redeemable'
-
-const options: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'All Gifts' },
-  { value: 'redeemable', label: 'Redeemable Now' },
-]
-
-export function GiftCatalogueView({ gifts, initialFilter }: { gifts: Gift[]; initialFilter: Filter }) {
+export function GiftCatalogueView({ gifts }: { gifts: Gift[] }) {
   const { availablePoints, formatPts } = useContractor()
-  const [filter, setFilter] = useState<Filter>(initialFilter)
 
-  const list = gifts.filter(
-    (g) => filter === 'all' || (g.points <= availablePoints && g.availability !== 'out-of-stock'),
-  )
+  const isClaimable = (g: Gift) => g.points <= availablePoints && g.availability !== 'out-of-stock'
+  const list = [...gifts].sort((a, b) => {
+    const diff = Number(isClaimable(b)) - Number(isClaimable(a))
+    return diff !== 0 ? diff : a.points - b.points
+  })
 
   return (
     <main className="flex flex-col gap-4 p-4">
@@ -32,13 +24,8 @@ export function GiftCatalogueView({ gifts, initialFilter }: { gifts: Gift[]; ini
         </p>
       </div>
 
-      <FilterChips label="Filter gifts" value={filter} options={options} onChange={setFilter} />
-
       {list.length === 0 ? (
-        <EmptyState
-          title={gifts.length === 0 ? 'No gifts available' : 'No redeemable gifts yet'}
-          description={gifts.length === 0 ? 'The store has not added any gifts yet.' : 'Refer more sales to unlock gifts.'}
-        />
+        <EmptyState title="No gifts available" description="The store has not added any gifts yet." />
       ) : (
         <ul className="grid grid-cols-2 gap-2.5">
           {list.map((g) => (
