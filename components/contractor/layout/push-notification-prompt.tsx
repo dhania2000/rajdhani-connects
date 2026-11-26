@@ -13,6 +13,13 @@ function urlBase64ToUint8Array(base64: string) {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0))
 }
 
+function sameKey(current: ArrayBuffer | null, publicKey: string) {
+  if (!current) return true
+  const a = new Uint8Array(current)
+  const b = urlBase64ToUint8Array(publicKey)
+  return a.length === b.length && a.every((byte, i) => byte === b[i])
+}
+
 export function pushSupported() {
   return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 }
@@ -29,10 +36,15 @@ function snoozed() {
 export async function subscribeDevice() {
   const registration = await navigator.serviceWorker.register('/sw.js')
   await navigator.serviceWorker.ready
+  const publicKey = await getPushPublicKeyAction()
+  if (!publicKey) return false
   let subscription = await registration.pushManager.getSubscription()
+  if (subscription && !sameKey(subscription.options.applicationServerKey, publicKey)) {
+    // Subscribed with an older server key: every push to it would be rejected, so renew it.
+    await subscription.unsubscribe().catch(() => {})
+    subscription = null
+  }
   if (!subscription) {
-    const publicKey = await getPushPublicKeyAction()
-    if (!publicKey) return false
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(publicKey),

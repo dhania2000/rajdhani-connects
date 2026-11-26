@@ -6,7 +6,7 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  serverExternalPackages: ['mysql2', 'bcryptjs'],
+  serverExternalPackages: ['mysql2', 'bcryptjs', 'web-push'],
   experimental: {
     serverActions: {
       bodySizeLimit: '5mb',
