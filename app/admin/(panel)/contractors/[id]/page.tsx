@@ -34,6 +34,7 @@ const ACTIONS_BY_STATUS: Record<AccountStatus, { action: StatusAction; label: st
     { action: 'deactivate', label: 'Deactivate', destructive: true },
   ],
   inactive: [{ action: 'reactivate', label: 'Reactivate' }],
+  archived: [{ action: 'unarchive', label: 'Unarchive' }],
 }
 
 export default async function ContractorDetailPage({ params }: { params: Promise<{ id: string }> }) {
