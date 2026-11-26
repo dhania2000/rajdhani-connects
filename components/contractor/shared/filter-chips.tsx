@@ -9,7 +9,7 @@ interface FilterChipsProps<T extends string> {
 
 export function FilterChips<T extends string>({ label, value, options, onChange }: FilterChipsProps<T>) {
   return (
-    <div role="radiogroup" aria-label={label} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+    <div role="radiogroup" aria-label={label} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5">
       {options.map((o) => {
         const active = o.value === value
         return (
@@ -20,8 +20,8 @@ export function FilterChips<T extends string>({ label, value, options, onChange 
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              'h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-              active ? 'border-brand bg-brand text-white' : 'border-border bg-white text-ink-muted hover:text-ink',
+              'press h-11 shrink-0 rounded-full px-5 text-[14px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+              active ? 'bg-navy text-white' : 'bg-white text-ink-muted ring-1 ring-border hover:text-ink',
             )}
           >
             {o.label}

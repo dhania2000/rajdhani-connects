@@ -9,31 +9,33 @@ export function ContractorWelcomeCard() {
   const { profile, content, ranking, formatPts } = useContractor()
 
   return (
-    <section aria-label="Contractor" className="flex items-center gap-3.5 bg-white px-4 py-3.5">
-      <ContractorAvatar
-        src={profile.avatarUrl}
-        name={profile.name}
-        sizes="60px"
-        priority
-        className="size-[60px] ring-2 ring-white shadow-[0_1px_4px_rgba(28,35,64,0.15)]"
-        textClassName="text-lg"
-      />
+    <section aria-label="Contractor" className="animate-fade-up flex items-center gap-4 bg-navy px-4 pt-2 pb-6">
+      <div className="rounded-full bg-gradient-to-br from-gold to-[#f3dca8] p-[2.5px]">
+        <ContractorAvatar
+          src={profile.avatarUrl}
+          name={profile.name}
+          sizes="64px"
+          priority
+          className="size-16 ring-2 ring-navy"
+          textClassName="text-xl"
+        />
+      </div>
       <div className="min-w-0">
-        {content.welcomeText && <p className="text-[14px] leading-tight text-ink">{content.welcomeText}</p>}
-        <p className="truncate text-[20px] leading-snug font-bold text-ink">{profile.name}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        {content.welcomeText && <p className="text-[14px] leading-tight text-white/70">{content.welcomeText}</p>}
+        <p className="truncate text-[22px] leading-snug font-bold tracking-tight text-white">{profile.name}</p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {profile.verified && <VerifiedPartnerBadge />}
           {ranking.earned > 0 ? (
             <span
-              className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900"
+              className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-white ring-1 ring-white/15"
               title={`${formatPts(ranking.earned)} earned to date`}
             >
-              <Trophy className="size-3" aria-hidden="true" />
+              <Trophy className="size-3.5 text-gold" aria-hidden="true" />
               Rank #{ranking.rank}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-app-bg px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
-              <Trophy className="size-3" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-medium text-white/80">
+              <Trophy className="size-3.5 text-gold" aria-hidden="true" />
               Earn points to get ranked
             </span>
           )}
