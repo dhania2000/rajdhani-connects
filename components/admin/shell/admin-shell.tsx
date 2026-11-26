@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bell, ChevronDown, ChevronRight, Gift, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Smartphone, Users } from 'lucide-react'
+import { Bell, ChevronDown, ChevronRight, ClipboardList, Gift, LayoutDashboard, LogOut, Menu, PackageCheck, PanelLeftClose, PanelLeftOpen, Search, ShoppingCart, Smartphone, Users } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -159,7 +159,7 @@ export function AdminShell({
   logoUrl,
   adminName,
   adminRole,
-  alertCount = 0,
+  alerts = { sales: 0, redemptions: 0, cartRequests: 0 },
   logoutAction,
   children,
 }: {
@@ -168,7 +168,7 @@ export function AdminShell({
   logoUrl?: string
   adminName: string
   adminRole: string
-  alertCount?: number
+  alerts?: { sales: number; redemptions: number; cartRequests: number }
   logoutAction: () => Promise<void>
   children: ReactNode
 }) {
@@ -185,6 +185,12 @@ export function AdminShell({
     window.localStorage.setItem(COLLAPSE_KEY, value ? '1' : '0')
   }
   const { crumbs, title } = useBreadcrumbs()
+  const alertCount = alerts.sales + alerts.redemptions + alerts.cartRequests
+  const alertItems = [
+    { label: 'Sales to approve', count: alerts.sales, href: rewardHref('activities', { status: 'submitted' }), icon: ClipboardList },
+    { label: 'Gift redemption requests', count: alerts.redemptions, href: rewardHref('redemptions', { status: 'requested' }), icon: PackageCheck },
+    { label: 'New cart requests', count: alerts.cartRequests, href: rewardHref('cart-requests'), icon: ShoppingCart },
+  ]
   const initials = adminName
     .split(' ')
     .map((p) => p[0])
@@ -285,14 +291,42 @@ export function AdminShell({
             <Search className="size-[18px]" aria-hidden="true" />
           </Link>
 
-          <Link
-            href={rewardHref('activities', { status: 'submitted' })}
-            className="relative flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-app-bg hover:text-ink"
-            aria-label={alertCount > 0 ? `${alertCount} items awaiting review` : 'No items awaiting review'}
-          >
-            <Bell className="size-[18px]" aria-hidden="true" />
-            {alertCount > 0 ? <span className="absolute right-2 top-2 size-2 rounded-full bg-danger ring-2 ring-white" aria-hidden="true" /> : null}
-          </Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="relative flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-muted outline-none transition-colors hover:bg-app-bg hover:text-ink focus-visible:ring-2 focus-visible:ring-brand/40"
+              aria-label={alertCount > 0 ? `${alertCount} items awaiting review` : 'No items awaiting review'}
+            >
+              <Bell className="size-[18px]" aria-hidden="true" />
+              {alertCount > 0 ? <span className="absolute right-2 top-2 size-2 rounded-full bg-danger ring-2 ring-white" aria-hidden="true" /> : null}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-72">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="py-2 text-sm font-semibold text-ink">Awaiting review</DropdownMenuLabel>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              {alertItems.map((item) => (
+                <DropdownMenuItem key={item.label} render={<Link href={item.href} />} className="justify-between gap-3">
+                  <span className="flex items-center gap-2">
+                    <item.icon className="size-4" aria-hidden="true" />
+                    {item.label}
+                  </span>
+                  <span
+                    className={cn(
+                      'min-w-6 rounded-full px-2 py-0.5 text-center text-xs font-semibold tabular-nums',
+                      item.count > 0 ? 'bg-danger/10 text-danger' : 'bg-app-bg text-ink-muted',
+                    )}
+                  >
+                    {item.count}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem render={<Link href={rewardHref('notifications')} />}>
+                <Bell className="size-4" aria-hidden="true" />
+                Contractor notifications
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           <span className="hidden h-7 w-px bg-border sm:block" aria-hidden="true" />
 
