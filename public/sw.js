@@ -3,7 +3,7 @@
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 
-// Shows store notifications as a phone banner, even when the app is closed.
+// Shows app notifications on the phone's notification shade, even when the app is closed.
 self.addEventListener('push', (event) => {
   let data = {}
   try {
@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
       badge: '/icons/icon-192.png',
       tag: data.tag,
       renotify: Boolean(data.tag),
-      vibrate: [200, 100, 200],
+      vibrate: [120, 60, 120],
       data: { url: data.url || '/contractor/notifications' },
     }),
   )
@@ -32,8 +32,7 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       for (const client of windows) {
         if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
-          client.navigate(target)
-          return client.focus()
+          return client.focus().then((focused) => (focused && 'navigate' in focused ? focused.navigate(target) : focused))
         }
       }
       return self.clients.openWindow(target)

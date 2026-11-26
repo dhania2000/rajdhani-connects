@@ -3,44 +3,64 @@ import { after } from 'next/server'
 import * as webpush from 'web-push'
 import { execute, query, queryOne } from './db'
 
-interface VapidKeys {
-  publicKey: string
-  privateKey: string
+const PUSH_TABLES_DDL = [
+  `CREATE TABLE IF NOT EXISTS app_secrets (
+    name       VARCHAR(64) NOT NULL,
+    value      TEXT        NOT NULL,
+    created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (name)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS contractor_push_subscriptions (
+    id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    contractor_id BIGINT UNSIGNED NOT NULL,
+    endpoint_hash CHAR(64)        NOT NULL,
+    endpoint      TEXT            NOT NULL,
+    p256dh        VARCHAR(255)    NOT NULL,
+    auth          VARCHAR(255)    NOT NULL,
+    user_agent    VARCHAR(255)    NULL,
+    created_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_push_endpoint (endpoint_hash),
+    KEY idx_push_contractor (contractor_id),
+    CONSTRAINT fk_push_contractor FOREIGN KEY (contractor_id) REFERENCES contractors (id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+]
+
+const globalForPush = globalThis as unknown as {
+  rtsPushTables?: Promise<void>
+  rtsVapid?: Promise<{ publicKey: string; privateKey: string }>
 }
 
-const globalForPush = globalThis as unknown as { rtsVapid?: Promise<VapidKeys> }
-
-const VAPID_PUBLIC = 'push_vapid_public_key'
-const VAPID_PRIVATE = 'push_vapid_private_key'
-
-async function readStoredKeys(): Promise<VapidKeys | null> {
-  const rows = await query<{ config_key: string; config_value: string }>(
-    'SELECT config_key, config_value FROM contractor_app_configuration WHERE config_key IN (?, ?)',
-    [VAPID_PUBLIC, VAPID_PRIVATE],
-  )
-  const publicKey = rows.find((r) => r.config_key === VAPID_PUBLIC)?.config_value
-  const privateKey = rows.find((r) => r.config_key === VAPID_PRIVATE)?.config_value
-  return publicKey && privateKey ? { publicKey, privateKey } : null
+function ensurePushTables() {
+  globalForPush.rtsPushTables ??= (async () => {
+    for (const ddl of PUSH_TABLES_DDL) await execute(ddl)
+  })().catch((error) => {
+    globalForPush.rtsPushTables = undefined
+    throw error
+  })
+  return globalForPush.rtsPushTables
 }
 
 /**
- * VAPID keys identify this server to the phone push services. Environment variables win when set;
- * otherwise a key pair is generated once and kept in the database so no manual setup is needed.
+ * VAPID keys sign every push message. They come from env vars when set, otherwise a pair is
+ * generated once and kept in the database so every server instance signs with the same key.
  */
-function getVapidKeys(): Promise<VapidKeys> {
+function getVapidKeys() {
   globalForPush.rtsVapid ??= (async () => {
-    if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
-      return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY }
+    const envPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
+    const envPrivate = process.env.VAPID_PRIVATE_KEY
+    if (envPublic && envPrivate) return { publicKey: envPublic, privateKey: envPrivate }
+
+    await ensurePushTables()
+    const read = () => queryOne<{ value: string }>("SELECT value FROM app_secrets WHERE name = 'vapid_keys'")
+    let row = await read()
+    if (!row) {
+      const generated = webpush.generateVAPIDKeys()
+      await execute("INSERT IGNORE INTO app_secrets (name, value) VALUES ('vapid_keys', ?)", [JSON.stringify(generated)])
+      row = await read()
     }
-    const stored = await readStoredKeys()
-    if (stored) return stored
-    const generated = webpush.generateVAPIDKeys()
-    await execute(
-      'INSERT IGNORE INTO contractor_app_configuration (config_key, config_value) VALUES (?, ?), (?, ?)',
-      [VAPID_PUBLIC, generated.publicKey, VAPID_PRIVATE, generated.privateKey],
-    )
-    // Another server instance may have stored its pair first; always use what the database holds.
-    return (await readStoredKeys()) ?? generated
+    return JSON.parse(row!.value) as { publicKey: string; privateKey: string }
   })().catch((error) => {
     globalForPush.rtsVapid = undefined
     throw error
@@ -52,87 +72,109 @@ export async function getPushPublicKey() {
   return (await getVapidKeys()).publicKey
 }
 
-function hashEndpoint(endpoint: string) {
-  return createHash('sha256').update(endpoint).digest('hex')
-}
+const hashEndpoint = (endpoint: string) => createHash('sha256').update(endpoint).digest('hex')
 
-export interface PushSubscriptionInput {
-  endpoint: string
-  keys: { p256dh: string; auth: string }
-}
-
-export async function savePushSubscription(contractorId: number, sub: PushSubscriptionInput, userAgent: string | null) {
+export async function savePushSubscription(
+  contractorId: number,
+  sub: { endpoint: string; p256dh: string; auth: string },
+  userAgent: string | null,
+) {
+  await ensurePushTables()
   await execute(
-    `INSERT INTO push_subscriptions (contractor_id, endpoint_hash, endpoint, p256dh, auth, user_agent)
+    `INSERT INTO contractor_push_subscriptions (contractor_id, endpoint_hash, endpoint, p256dh, auth, user_agent)
      VALUES (?, ?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE contractor_id = VALUES(contractor_id), p256dh = VALUES(p256dh), auth = VALUES(auth),
-       user_agent = VALUES(user_agent), updated_at = UTC_TIMESTAMP()`,
-    [contractorId, hashEndpoint(sub.endpoint), sub.endpoint, sub.keys.p256dh, sub.keys.auth, userAgent?.slice(0, 255) ?? null],
+     ON DUPLICATE KEY UPDATE contractor_id = VALUES(contractor_id), p256dh = VALUES(p256dh), auth = VALUES(auth), user_agent = VALUES(user_agent)`,
+    [contractorId, hashEndpoint(sub.endpoint), sub.endpoint, sub.p256dh, sub.auth, userAgent?.slice(0, 255) ?? null],
   )
 }
 
 export async function removePushSubscription(contractorId: number, endpoint: string) {
-  await execute('DELETE FROM push_subscriptions WHERE contractor_id = ? AND endpoint_hash = ?', [contractorId, hashEndpoint(endpoint)])
+  await ensurePushTables()
+  await execute('DELETE FROM contractor_push_subscriptions WHERE endpoint_hash = ? AND contractor_id = ?', [hashEndpoint(endpoint), contractorId])
 }
 
-const preferenceColumn: Record<string, string | undefined> = { reward: 'rewards', sale: 'sales', offer: 'offers' }
+interface PushTarget {
+  sub_id: number
+  endpoint: string
+  p256dh: string
+  auth: string
+  title: string
+  body: string
+  kind: string
+}
 
-async function deliverPush(notificationId: number) {
-  // Read after the request finished so a rolled-back notification (no committed rows) sends nothing.
-  const notification = await queryOne<{ kind: string; title: string; body: string }>(
-    'SELECT kind, title, body FROM notifications WHERE id = ?',
-    [notificationId],
-  )
-  if (!notification) return
-  const column = preferenceColumn[notification.kind]
-  const subscriptions = await query<{ id: number; endpoint: string; p256dh: string; auth: string }>(
-    `SELECT s.id, s.endpoint, s.p256dh, s.auth
+const KIND_URL: Record<string, string> = {
+  reward: '/contractor/rewards',
+  offer: '/contractor/offers',
+  sale: '/contractor/notifications',
+  system: '/contractor/notifications',
+}
+
+/** Sends a notification that is already saved in the app to every device of its recipients. */
+export async function deliverPushNotification(notificationId: number) {
+  const keys = await getVapidKeys()
+  await ensurePushTables()
+  const targets = await query<PushTarget>(
+    `SELECT s.id AS sub_id, s.endpoint, s.p256dh, s.auth, n.title, n.body, n.kind
      FROM notification_recipients nr
-     JOIN push_subscriptions s ON s.contractor_id = nr.contractor_id
+     JOIN notifications n ON n.id = nr.notification_id
+     JOIN contractor_push_subscriptions s ON s.contractor_id = nr.contractor_id
      LEFT JOIN contractor_notification_preferences p ON p.contractor_id = nr.contractor_id
-     WHERE nr.notification_id = ?${column ? ` AND COALESCE(p.${column}, 1) = 1` : ''}`,
+     WHERE nr.notification_id = ?
+       AND (n.kind = 'system'
+         OR (n.kind = 'reward' AND COALESCE(p.rewards, 1) = 1)
+         OR (n.kind = 'sale' AND COALESCE(p.sales, 1) = 1)
+         OR (n.kind = 'offer' AND COALESCE(p.offers, 1) = 1))`,
     [notificationId],
   )
-  if (!subscriptions.length) return
+  if (targets.length === 0) return
 
-  const { publicKey, privateKey } = await getVapidKeys()
-  const payload = JSON.stringify({
-    title: notification.title,
-    body: notification.body,
-    url: '/contractor/notifications',
-    tag: `notification-${notificationId}`,
-  })
   const options = {
-    vapidDetails: { subject: process.env.VAPID_SUBJECT || 'mailto:support@rajdhaniconnects.com', publicKey, privateKey },
+    vapidDetails: {
+      subject: process.env.VAPID_SUBJECT || 'mailto:support@rajdhaniconnects.app',
+      publicKey: keys.publicKey,
+      privateKey: keys.privateKey,
+    },
     TTL: 60 * 60 * 24,
     urgency: 'high' as const,
   }
-
   const expired: number[] = []
-  for (let i = 0; i < subscriptions.length; i += 50) {
-    const batch = subscriptions.slice(i, i + 50)
-    const results = await Promise.allSettled(
-      batch.map((s) => webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, options)),
+
+  for (let i = 0; i < targets.length; i += 50) {
+    const batch = targets.slice(i, i + 50)
+    await Promise.allSettled(
+      batch.map(async (t) => {
+        const payload = JSON.stringify({
+          title: t.title,
+          body: t.body,
+          url: KIND_URL[t.kind] ?? '/contractor/notifications',
+          tag: `notification-${notificationId}`,
+        })
+        try {
+          await webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } }, payload, options)
+        } catch (error) {
+          const status = (error as { statusCode?: number }).statusCode
+          if (status === 404 || status === 410) expired.push(t.sub_id)
+          else console.error('Push delivery failed', status, (error as Error).message)
+        }
+      }),
     )
-    results.forEach((r, idx) => {
-      if (r.status === 'rejected') {
-        const status = (r.reason as { statusCode?: number })?.statusCode
-        if (status === 404 || status === 410) expired.push(batch[idx].id)
-        else console.error('Push delivery failed', status, (r.reason as Error)?.message)
-      }
-    })
   }
+
   if (expired.length) {
-    await execute(`DELETE FROM push_subscriptions WHERE id IN (${expired.map(() => '?').join(',')})`, expired)
+    await execute(`DELETE FROM contractor_push_subscriptions WHERE id IN (${expired.map(() => '?').join(',')})`, expired)
   }
 }
 
-/** Sends the notification to recipients' phones as a system banner once the current request is done. */
-export function queuePush(notificationId: number) {
-  const run = () => deliverPush(notificationId).catch((error) => console.error('Push notification error', error))
+/**
+ * Queues phone delivery for a notification. Callers usually run inside a DB transaction, so
+ * delivery waits until the response is sent, by which point the rows are committed.
+ */
+export function queuePushNotification(notificationId: number) {
+  const run = () => deliverPushNotification(notificationId).catch((error) => console.error('Push queue failed', error))
   try {
     after(run)
   } catch {
-    void run()
+    setTimeout(run, 1500)
   }
 }

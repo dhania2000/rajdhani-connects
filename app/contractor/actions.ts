@@ -2,7 +2,6 @@
 
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { headers } from 'next/headers'
 import { z } from 'zod'
 import {
   changeContractorPassword,
@@ -25,7 +24,6 @@ import {
 import { setContractorPhoto } from '@/lib/server/contractors'
 import { cartRequestSchema, createCartRequest } from '@/lib/server/enquiries'
 import { isUploadedFile, saveImageUpload } from '@/lib/server/media'
-import { getPushPublicKey, removePushSubscription, savePushSubscription } from '@/lib/server/push'
 import type { NotificationPreferences, PerformanceMetrics } from '@/lib/types'
 
 export interface FormState {
@@ -137,36 +135,6 @@ export async function updateProfilePhotoAction(formData: FormData): Promise<{ ok
   const result = await setContractorPhoto(actor, session.contractorId, upload.url)
   if (!result.ok) return { ok: false, error: result.error }
   revalidatePath('/contractor', 'layout')
-  return { ok: true }
-}
-
-export async function getPushPublicKeyAction(): Promise<string | null> {
-  await requireContractor()
-  try {
-    return await getPushPublicKey()
-  } catch {
-    return null
-  }
-}
-
-const pushSubscriptionSchema = z.object({
-  endpoint: z.string().url().max(2000).startsWith('https://'),
-  keys: z.object({ p256dh: z.string().min(1).max(255), auth: z.string().min(1).max(255) }),
-})
-
-export async function savePushSubscriptionAction(subscription: unknown) {
-  const session = await requireContractor()
-  const parsed = pushSubscriptionSchema.safeParse(subscription)
-  if (!parsed.success) return { ok: false }
-  const userAgent = (await headers()).get('user-agent')
-  await savePushSubscription(session.contractorId, parsed.data, userAgent)
-  return { ok: true }
-}
-
-export async function removePushSubscriptionAction(endpoint: string) {
-  const session = await requireContractor()
-  if (typeof endpoint !== 'string' || endpoint.length > 2000) return { ok: false }
-  await removePushSubscription(session.contractorId, endpoint)
   return { ok: true }
 }
 

@@ -1,5 +1,5 @@
+import { queuePushNotification } from './push'
 import { execute, query, queryOne, withTransaction } from './db'
-import { queuePush } from './push'
 import { writeAudit } from './audit'
 import { saveImageUpload } from './media'
 import type { AdminSession } from './auth'
@@ -55,7 +55,7 @@ export async function finishContractorPhotoUpload(admin: AdminSession, contracto
       conn,
     )
     await execute('INSERT INTO notification_recipients (notification_id, contractor_id) VALUES (?, ?)', [n.insertId, contractorId], conn)
-    queuePush(n.insertId)
+    queuePushNotification(n.insertId)
   })
   await writeAudit({
     actorType: 'admin',
