@@ -1,3 +1,4 @@
+import { queuePushNotification } from './push'
 import { z } from 'zod'
 import { execute, isDuplicateKeyError, padCode, query, queryOne, withTransaction } from './db'
 import { writeAudit } from './audit'
@@ -520,6 +521,7 @@ export async function adjustContractorPoints(admin: AdminSession, contractorId: 
             conn,
           )
           await execute('INSERT INTO notification_recipients (notification_id, contractor_id) VALUES (?, ?)', [n.insertId, contractorId], conn)
+          queuePushNotification(n.insertId)
         }
       }
       return { ok: true as const }
