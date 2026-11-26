@@ -10,6 +10,7 @@ import { useContractor } from '@/components/contractor/contractor-store'
 import { VerifiedPartnerBadge } from '@/components/contractor/shared/verified-partner-badge'
 import { ConfirmationDialog } from '@/components/contractor/shared/confirmation-dialog'
 import { ProfilePhotoUploader } from '@/components/contractor/profile/profile-photo-uploader'
+import { PhoneNotificationsCard } from '@/components/contractor/profile/phone-notifications-card'
 import { cn } from '@/lib/utils'
 import { SHOW_INSTALL_EVENT } from '@/components/contractor/layout/install-prompt'
 
@@ -62,6 +63,8 @@ export function ProfileView() {
           ))}
         </dl>
       </section>
+
+      <PhoneNotificationsCard />
 
       <section className="overflow-hidden rounded-xl bg-white shadow-[0_1px_4px_rgba(28,35,64,0.08)]" aria-label="Settings">
         <MenuRow icon={KeyRound} label="Change Password" onClick={() => router.push('/contractor/change-password')} />

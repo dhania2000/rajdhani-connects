@@ -166,6 +166,49 @@ export async function deliverPushNotification(notificationId: number) {
   }
 }
 
+/** Sends a one-off test message to this contractor's own devices. Returns how many devices received it. */
+export async function sendTestPush(contractorId: number) {
+  const keys = await getVapidKeys()
+  await ensurePushTables()
+  const subs = await query<{ id: number; endpoint: string; p256dh: string; auth: string }>(
+    'SELECT id, endpoint, p256dh, auth FROM contractor_push_subscriptions WHERE contractor_id = ?',
+    [contractorId],
+  )
+  const payload = JSON.stringify({
+    title: 'Rajdhani Connects',
+    body: 'Phone notifications are working. You will get rewards and offer updates here.',
+    url: '/contractor/notifications',
+    tag: 'test-notification',
+  })
+  const options = {
+    vapidDetails: {
+      subject: process.env.VAPID_SUBJECT || 'mailto:support@rajdhaniconnects.app',
+      publicKey: keys.publicKey,
+      privateKey: keys.privateKey,
+    },
+    TTL: 60 * 10,
+    urgency: 'high' as const,
+  }
+  let delivered = 0
+  const expired: number[] = []
+  await Promise.allSettled(
+    subs.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, options)
+        delivered++
+      } catch (error) {
+        const status = (error as { statusCode?: number }).statusCode
+        if (status === 404 || status === 410) expired.push(s.id)
+        else console.error('Test push failed', status, (error as Error).message)
+      }
+    }),
+  )
+  if (expired.length) {
+    await execute(`DELETE FROM contractor_push_subscriptions WHERE id IN (${expired.map(() => '?').join(',')})`, expired)
+  }
+  return delivered
+}
+
 /**
  * Queues phone delivery for a notification. Callers usually run inside a DB transaction, so
  * delivery waits until the response is sent, by which point the rows are committed.
