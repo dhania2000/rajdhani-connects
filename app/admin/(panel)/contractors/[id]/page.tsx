@@ -8,6 +8,8 @@ import { FormDialog } from '@/components/admin/form-dialog'
 import { FormGrid, SelectInput, TextInput } from '@/components/admin/fields'
 import { ContractorFields } from '@/components/admin/contractors/contractor-fields'
 import { ContractorAppPanels } from '@/components/admin/contractors/contractor-app-panels'
+import { AssignPointsDialog } from '@/components/admin/contractors/assign-points-dialog'
+import { listProductOptions } from '@/lib/server/catalogue-admin'
 import { DataTable, EmptyState, fmtCurrency, fmtDate, fmtNumber, PageHeader, Panel, StatCard, StatusBadge, Td } from '@/components/admin/ui'
 import {
   adjustPointsAction,
@@ -44,7 +46,9 @@ export default async function ContractorDetailPage({ params }: { params: Promise
 
   const to = new Date().toISOString().slice(0, 10)
   const from = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)
-  const [perf, gifts] = await Promise.all([getContractorPerformance(id, from, to), listGifts()])
+  const [perf, gifts, allProducts] = await Promise.all([getContractorPerformance(id, from, to), listGifts(), listProductOptions()])
+  // Same product list as the contractors page's Assign Points: Tile Adhesive / Glue only.
+  const products = allProducts.filter((p) => p.categorySlug === 'adhesive')
   const assignable = gifts.filter((g) => g.status === 'active')
 
   return (
@@ -58,12 +62,15 @@ export default async function ContractorDetailPage({ params }: { params: Promise
         title={c.name}
         description={`${c.contractor_code} \u00B7 ${c.mobile} \u00B7 Joined ${fmtDate(c.joining_date)}`}
         actions={
-          <FormDialog triggerLabel="Edit details" title="Edit contractor" variant="edit">
-            <ActionForm action={updateContractorAction} submitLabel="Save changes">
-              <input type="hidden" name="id" value={c.id} />
-              <ContractorFields c={c} />
-            </ActionForm>
-          </FormDialog>
+          <div className="flex flex-wrap items-center gap-2">
+            <FormDialog triggerLabel="Edit details" title="Edit contractor" variant="edit">
+              <ActionForm action={updateContractorAction} submitLabel="Save changes">
+                <input type="hidden" name="id" value={c.id} />
+                <ContractorFields c={c} />
+              </ActionForm>
+            </FormDialog>
+            <AssignPointsDialog contractor={{ id: c.id, name: c.name, mobile: c.mobile }} products={products} />
+          </div>
         }
       />
 
