@@ -2,7 +2,31 @@ import Image from 'next/image'
 import Link from 'next/link'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Avatar } from './ui'
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('') || '?'
+}
+
+function Avatar({ name, photo, size = 44, ring = false }: { name: string; photo?: string; size?: number; ring?: boolean }) {
+  const inner = photo ? (
+    <Image src={photo} alt="" width={size} height={size} className="size-full rounded-full object-cover" />
+  ) : (
+    <span className="flex size-full items-center justify-center rounded-full bg-lux-gold-soft text-sm font-bold text-lux-gold">{initials(name)}</span>
+  )
+  return (
+    <span
+      className={cn('inline-flex shrink-0 rounded-full', ring ? 'bg-gradient-to-tr from-lux-gold-bright via-amber-400 to-lux-violet p-[2.5px]' : '')}
+      style={{ width: size + (ring ? 5 : 0), height: size + (ring ? 5 : 0) }}
+    >
+      <span className={cn('size-full rounded-full', ring && 'bg-lux-card p-[2px]')}>{inner}</span>
+    </span>
+  )
+}
 
 export type Story =
   | { id: string; label: string; sub?: string; href?: string; onClick?: () => void; kind: 'person'; name: string; photo?: string; active?: boolean }
@@ -26,9 +50,9 @@ function Bubble({ story }: { story: Story }) {
   )
 }
 
-export function StoriesStrip({ title, stories }: { title: string; stories: Story[] }) {
+export function StoriesStrip({ title, stories, className = 'mb-6' }: { title: string; stories: Story[]; className?: string }) {
   return (
-    <section aria-label={title} className="mb-6 rounded-3xl border border-lux-line bg-lux-card px-4 py-4 sm:px-6">
+    <section aria-label={title} className={cn('rounded-3xl border border-lux-line bg-lux-card px-4 py-4 sm:px-6', className)}>
       <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.14em] text-lux-muted">{title}</p>
       <ul className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
         {stories.map((s) => {

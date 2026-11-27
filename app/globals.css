@@ -107,6 +107,38 @@
   --radius: 0.875rem;
 }
 
+/* Admin console uses the "lux" palette. Scoped via :has() so it also reaches dialogs/sheets portalled to <body>,
+   while the contractor app keeps the default palette. */
+:root:has(.admin-lux) {
+  --navy: #18181b;
+  --navy-2: #27272a;
+  --navy-active: #3f3f46;
+  --brand: #5b3df5;
+  --brand-strong: #4a2ee0;
+  --lavender: #eeebfe;
+  --app-bg: #faf8f5;
+  --ink: #18181b;
+  --ink-muted: #66666e;
+  --gold-soft: #f7efd9;
+  --gold: #c59b27;
+  --gold-strong: #a8790a;
+  --background: #faf8f5;
+  --foreground: #18181b;
+  --card-foreground: #18181b;
+  --popover-foreground: #18181b;
+  --primary: #5b3df5;
+  --secondary: #eeebfe;
+  --secondary-foreground: #4a2ee0;
+  --muted: #f3efe8;
+  --muted-foreground: #66666e;
+  --accent: #f7efd9;
+  --accent-foreground: #18181b;
+  --border: #ece7df;
+  --input: #e4ded3;
+  --ring: #5b3df5;
+  --radius: 1rem;
+}
+
 @utility shadow-soft {
   box-shadow:
     0 1px 2px rgba(24, 35, 67, 0.04),

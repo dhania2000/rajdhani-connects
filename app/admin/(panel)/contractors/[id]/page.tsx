@@ -89,7 +89,7 @@ export default async function ContractorDetailPage({ params }: { params: Promise
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         <StatCard label="Available points" value={fmtNumber(balance.available)} icon={Coins} tone="green" hint={`${fmtNumber(balance.pending)} pending`} />
         <StatCard label="Total earned" value={fmtNumber(balance.total_earned)} icon={Gift} hint={`${fmtNumber(balance.redeemed)} redeemed`} />
         <StatCard label="Sales (30 days)" value={fmtNumber(perf.sales)} icon={ShoppingBag} hint={fmtCurrency(perf.salesValue)} />

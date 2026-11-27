@@ -40,18 +40,16 @@ function describe(item: RecentActivityItem) {
 
 export function RecentActivity({ items }: { items: RecentActivityItem[] }) {
   return (
-    <ul className="-my-1 flex flex-col divide-y divide-border">
+    <ul className="flex flex-col gap-3">
       {items.map((item) => {
         const { type, status, user, description } = describe(item)
         return (
-          <li key={item.id} className="flex items-start gap-3 py-3">
-            <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-app-bg text-[11px] font-semibold text-ink-muted" aria-hidden="true">
-              {user.slice(0, 1).toUpperCase()}
-            </span>
+          <li key={item.id} className="flex items-start gap-3">
+            <span className="mt-2 size-2.5 shrink-0 rounded-full bg-lux-gold-bright" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <p className="text-pretty text-[13px] leading-snug text-ink">{description}</p>
-              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] text-ink-muted">
-                <span className="font-medium text-ink/80">{user}</span>
+              <p className="text-pretty text-[14px] font-semibold leading-snug text-lux-ink">{description}</p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-lux-muted">
+                <span className="font-semibold text-lux-ink/80">{user}</span>
                 <span aria-hidden="true">&middot;</span>
                 <span>{type}</span>
                 <span aria-hidden="true">&middot;</span>
