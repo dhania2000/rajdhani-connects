@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, ImagePlus, Loader2, Trash2, Upload, X } from 'lucide-react'
+import { CalendarDays, Loader2, Trash2, Upload, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -13,6 +13,7 @@ import {
 } from '@/app/admin/(panel)/panel-actions'
 import type { ContractorPhoto } from '@/lib/server/contractor-photos'
 import { localIsoDate, stampLabel, stampPhoto } from './photo-stamp'
+import { PhotoSourceButtons } from './photo-source-buttons'
 
 const MAX_FILES = 20
 
@@ -29,15 +30,19 @@ export function ContractorPhotosDialog({
   contractor,
   open,
   onOpenChange,
+  initialFiles,
+  defaultCaption = '',
 }: {
   contractor: { id: number; name: string }
   open: boolean
   onOpenChange: (open: boolean) => void
+  initialFiles?: File[]
+  defaultCaption?: string
 }) {
-  const inputRef = useRef<HTMLInputElement>(null)
   const [photos, setPhotos] = useState<ContractorPhoto[] | null>(null)
   const [picked, setPicked] = useState<Picked[]>([])
-  const [caption, setCaption] = useState('')
+  const [caption, setCaption] = useState(defaultCaption)
+  const addedInitial = useRef<File[] | undefined>(undefined)
   const [preparing, setPreparing] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [deleting, setDeleting] = useState<number | null>(null)
@@ -58,13 +63,20 @@ export function ContractorPhotosDialog({
       list.forEach((p) => URL.revokeObjectURL(p.preview))
       return []
     })
-    setCaption('')
+    setCaption(defaultCaption)
     setProgress(null)
-  }, [open])
+    addedInitial.current = undefined
+  }, [open, defaultCaption])
 
-  async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = [...(e.target.files ?? [])].filter((f) => f.type.startsWith('image/'))
-    e.target.value = ''
+  // Photos already taken/picked before the dialog opened (e.g. from a delivered gift card).
+  useEffect(() => {
+    if (!open || !initialFiles?.length || addedInitial.current === initialFiles) return
+    addedInitial.current = initialFiles
+    void addFiles(initialFiles)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialFiles])
+
+  async function addFiles(files: File[]) {
     if (files.length === 0) return
     const room = MAX_FILES - picked.length
     if (files.length > room) toast.error(`You can upload up to ${MAX_FILES} photos at a time.`)
@@ -147,17 +159,13 @@ export function ContractorPhotosDialog({
 
         <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-1">
           <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border bg-muted/40 p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} disabled={uploading || preparing}>
-                {preparing ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
-                {preparing ? 'Preparing…' : 'Choose photos'}
-              </Button>
+            <div className="flex flex-col gap-2">
+              <PhotoSourceButtons onFiles={addFiles} disabled={uploading} busy={preparing} className="sm:max-w-sm" />
               <span className="flex items-center gap-1.5 text-xs text-ink-muted">
                 <CalendarDays className="size-3.5" aria-hidden="true" />
                 Date on photos: <strong className="text-ink">{stampLabel(today)}</strong>
               </span>
             </div>
-            <input ref={inputRef} type="file" accept="image/*" multiple onChange={onPick} className="sr-only" aria-label="Choose photos" />
 
             {picked.length > 0 ? (
               <>
