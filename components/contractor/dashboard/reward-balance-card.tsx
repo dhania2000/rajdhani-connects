@@ -118,13 +118,22 @@ function GiftGoals({ gifts, available, formatPts }: { gifts: GoalGift[]; availab
   return (
     <div>
       <div className="flex items-center justify-between gap-2 px-1">
-        <h2 className="text-[17px] font-bold tracking-tight text-navy">Gifts you can win</h2>
-        {ready > 0 ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-[12px] font-semibold text-success">
-            <CheckCircle2 className="size-3.5" aria-hidden="true" />
-            {ready} ready
-          </span>
-        ) : null}
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="text-[17px] font-bold tracking-tight text-navy">Gifts you can win</h2>
+          {ready > 0 ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
+              <CheckCircle2 className="size-3" aria-hidden="true" />
+              {ready} ready
+            </span>
+          ) : null}
+        </div>
+        <Link
+          href="/contractor/rewards/catalogue"
+          className="press inline-flex shrink-0 items-center gap-0.5 rounded-full bg-lavender px-3 py-1.5 text-[13px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          View All
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </Link>
       </div>
       <div
         ref={scroller}

@@ -104,13 +104,17 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
   redirect('/contractor')
 }
 
-const claimSchema = z.object({ giftId: z.string().min(1).max(40), idempotencyKey: z.string().uuid() })
+const claimSchema = z.object({
+  giftId: z.string().min(1).max(40),
+  idempotencyKey: z.string().uuid(),
+  cashAmount: z.number().int().positive().max(10_000_000).optional(),
+})
 
-export async function claimGiftAction(giftId: string, idempotencyKey: string): Promise<ClaimResult> {
+export async function claimGiftAction(giftId: string, idempotencyKey: string, cashAmount?: number): Promise<ClaimResult> {
   const session = await requireContractor()
-  const parsed = claimSchema.safeParse({ giftId, idempotencyKey })
+  const parsed = claimSchema.safeParse({ giftId, idempotencyKey, cashAmount })
   if (!parsed.success) return { ok: false, reason: 'Invalid request.' }
-  const result = await claimGift(session.contractorId, parsed.data.giftId, parsed.data.idempotencyKey)
+  const result = await claimGift(session.contractorId, parsed.data.giftId, parsed.data.idempotencyKey, parsed.data.cashAmount)
   if (result.ok) revalidatePath('/contractor', 'layout')
   return result
 }

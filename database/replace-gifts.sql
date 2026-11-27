@@ -11,7 +11,7 @@ DELETE g FROM gift_catalogue g
   LEFT JOIN redemption_requests r ON r.gift_id = g.id
  WHERE r.id IS NULL
    AND g.gift_code NOT IN (
-     'tiffin','press','home-mixer','dinner-set-steel','glue-mixer','granite-cutter',
+     'cash','tiffin','press','home-mixer','dinner-set-steel','glue-mixer','granite-cutter',
      'gas-stove-3b','washing-machine','cooler','fridge','android-mobile','electric-scooty'
    );
 
@@ -19,13 +19,14 @@ DELETE g FROM gift_catalogue g
 UPDATE gift_catalogue
    SET status = 'archived', is_visible = 0, is_featured = 0, redemption_enabled = 0
  WHERE gift_code NOT IN (
-   'tiffin','press','home-mixer','dinner-set-steel','glue-mixer','granite-cutter',
+   'cash','tiffin','press','home-mixer','dinner-set-steel','glue-mixer','granite-cutter',
    'gas-stove-3b','washing-machine','cooler','fridge','android-mobile','electric-scooty'
  );
 
 -- 3. Add / update the new gifts.
 INSERT INTO gift_catalogue (gift_code, name, category, description, image_url, required_points, display_order, status, is_visible, redemption_enabled) VALUES
-  ('tiffin',           'Tiffin',                    'Kitchen',     'Stainless steel multi-tier tiffin lunch box.',                 '/images/gifts/tiffin.png',            300,   1,  'active', 1, 1),
+  ('cash',             'Cash',                      'Cash',        'Claim cash for your points. 1 point = ₹1. Minimum 100 points.', '/images/gifts/cash.png',             100,   0,  'active', 1, 1),
+  ('tiffin',           'Tiffin',                    'Kitchen',     'Premium insulated multi-tier lunch box with carry bag.',      '/images/gifts/tiffin.png',            300,   1,  'active', 1, 1),
   ('press',            'Press',                     'Appliances',  'Electric clothes iron (press) with non-stick soleplate.',      '/images/gifts/press.png',             500,   2,  'active', 1, 1),
   ('home-mixer',       'Home Mixer',                'Kitchen',     'Mixer grinder with stainless steel jars.',                     '/images/gifts/home-mixer.png',        1500,  3,  'active', 1, 1),
   ('dinner-set-steel', 'Dinner Set Steel',          'Kitchen',     'Stainless steel dinner set for the family.',                   '/images/gifts/dinner-set-steel.png',  2000,  4,  'active', 1, 1),
