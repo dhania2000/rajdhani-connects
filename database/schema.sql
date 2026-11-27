@@ -681,7 +681,7 @@ INSERT IGNORE INTO gift_catalogue (gift_code, name, category, description, image
   ('tiffin',           'Tiffin',                    'Kitchen',     'Premium insulated multi-tier lunch box with carry bag.',  '/images/gifts/tiffin-luxury.png',            300,  1),
   ('press',            'Press',                     'Appliances',  'Electric clothes iron (press) with non-stick soleplate.',  '/images/gifts/press.png',             500,  2),
   ('home-mixer',       'Home Mixer',                'Kitchen',     'Mixer grinder with stainless steel jars.',                 '/images/gifts/home-mixer.png',        1500, 3),
-  ('dinner-set-steel', 'Dinner Set Steel',          'Kitchen',     'Stainless steel dinner set for the family.',               '/images/gifts/dinner-set-luxury.png',  2000, 4),
+  ('dinner-set-steel', 'Dinner Set Steel',          'Kitchen',     'Stainless steel dinner set for the family.',               '/images/gifts/dinner-set-wide.png',  2000, 4),
   ('glue-mixer',       'Glue Mixer',                'Tools',       'Heavy-duty paddle mixer for tile adhesive, grout and putty.', '/images/gifts/glue-mixer.png',     2500, 5),
   ('granite-cutter',   'Granite Cutter',            'Tools',       'Electric marble and granite cutter with diamond blade.',   '/images/gifts/granite-cutter.png',    3500, 6),
   ('gas-stove-3b',     'Gas Stove 3 Burner Glass',  'Kitchen',     'Toughened glass top 3 burner LPG gas stove.',              '/images/gifts/gas-stove.png',         4500, 7),
