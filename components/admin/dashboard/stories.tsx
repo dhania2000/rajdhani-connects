@@ -2,7 +2,31 @@ import Image from 'next/image'
 import Link from 'next/link'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Avatar } from './ui'
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('') || '?'
+}
+
+function Avatar({ name, photo, size = 44, ring = false }: { name: string; photo?: string; size?: number; ring?: boolean }) {
+  const inner = photo ? (
+    <Image src={photo} alt="" width={size} height={size} className="size-full rounded-full object-cover" />
+  ) : (
+    <span className="flex size-full items-center justify-center rounded-full bg-lux-gold-soft text-sm font-bold text-lux-gold">{initials(name)}</span>
+  )
+  return (
+    <span
+      className={cn('inline-flex shrink-0 rounded-full', ring ? 'bg-gradient-to-tr from-lux-gold-bright via-amber-400 to-lux-violet p-[2.5px]' : '')}
+      style={{ width: size + (ring ? 5 : 0), height: size + (ring ? 5 : 0) }}
+    >
+      <span className={cn('size-full rounded-full', ring && 'bg-lux-card p-[2px]')}>{inner}</span>
+    </span>
+  )
+}
 
 export type Story =
   | { id: string; label: string; sub?: string; href?: string; onClick?: () => void; kind: 'person'; name: string; photo?: string; active?: boolean }

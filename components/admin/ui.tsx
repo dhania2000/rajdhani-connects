@@ -35,14 +35,14 @@ export function Panel({
     <section className={cn('min-w-0 rounded-3xl border border-lux-line bg-lux-card p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04),0_8px_24px_-12px_rgba(24,24,27,0.08)] sm:p-6', className)}>
       {title ? (
         <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="flex items-center gap-2.5 text-[17px] font-bold text-lux-ink">
+          <div className="min-w-0 flex-1">
+            <h2 className="flex items-center gap-2.5 text-[17px] font-bold leading-snug text-lux-ink">
               {Icon ? <Icon className="size-5 shrink-0 text-lux-gold" aria-hidden="true" /> : null}
-              {title}
+              <span className="min-w-0 text-balance">{title}</span>
             </h2>
             {description ? <p className={cn('mt-0.5 text-pretty text-[13px] leading-relaxed text-lux-muted', Icon && 'pl-[30px]')}>{description}</p> : null}
           </div>
-          {actions}
+          {actions ? <div className="shrink-0 whitespace-nowrap">{actions}</div> : null}
         </header>
       ) : null}
       {children}
@@ -76,17 +76,17 @@ export function StatCard({
 }) {
   const body = (
     <>
-      <span className={cn('inline-flex size-14 shrink-0 items-center justify-center rounded-2xl', STAT_TONES[tone])}>
-        <Icon className="size-7" aria-hidden="true" />
+      <span className={cn('inline-flex size-12 shrink-0 items-center justify-center rounded-2xl', STAT_TONES[tone])}>
+        <Icon className="size-6" aria-hidden="true" />
       </span>
-      <div className="min-w-0">
-        <p className="text-[13px] font-semibold leading-snug text-lux-muted">{label}</p>
-        <p className="truncate text-2xl font-extrabold tabular-nums tracking-tight text-lux-ink sm:text-[28px]">{value}</p>
-        {hint ? <p className="truncate text-[12px] text-lux-muted">{hint}</p> : null}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[13px] font-semibold leading-snug text-lux-muted">{label}</p>
+        <p className="[overflow-wrap:anywhere] text-[22px] font-extrabold leading-tight tabular-nums tracking-tight text-lux-ink 2xl:text-[26px]">{value}</p>
+        {hint ? <p className="line-clamp-2 text-[12px] leading-snug text-lux-muted">{hint}</p> : null}
       </div>
     </>
   )
-  const cls = 'group flex min-w-0 items-center gap-4 rounded-3xl border border-lux-line bg-lux-card p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-all duration-200 animate-fade-up'
+  const cls = 'group flex min-w-0 items-center gap-3.5 overflow-hidden rounded-3xl border border-lux-line bg-lux-card p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-all duration-200 animate-fade-up'
   return href ? (
     <Link href={href} className={cn(cls, 'hover:-translate-y-0.5 hover:border-lux-violet/30 hover:shadow-[0_10px_30px_-12px_rgba(91,61,245,0.25)] focus-visible:outline-2 focus-visible:outline-lux-violet')}>
       {body}

@@ -9,7 +9,7 @@ import { PointsChart } from '@/components/admin/dashboard/points-chart'
 import { RecentActivity } from '@/components/admin/dashboard/recent-activity'
 import { RecentTransactions } from '@/components/admin/dashboard/recent-transactions'
 import { RegistrationList, TopContractors } from '@/components/admin/dashboard/lux-lists'
-import { StoriesStrip, type Story } from '@/components/lux/stories'
+import { StoriesStrip, type Story } from '@/components/admin/dashboard/stories'
 import { EmptyState, fmtNumber, PageHeader, Panel, StatCard } from '@/components/admin/ui'
 
 function ViewAll({ href }: { href: string }) {
