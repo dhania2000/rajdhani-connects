@@ -22,6 +22,24 @@
   --color-gold-strong: var(--gold-strong);
   --color-navy-active: var(--navy-active);
 
+  --color-lux-canvas: #faf8f5;
+  --color-lux-card: #ffffff;
+  --color-lux-ink: #18181b;
+  --color-lux-muted: #66666e;
+  --color-lux-line: #ece7df;
+  --color-lux-gold: #a8790a;
+  --color-lux-gold-bright: #c59b27;
+  --color-lux-gold-soft: #f7efd9;
+  --color-lux-violet: #5b3df5;
+  --color-lux-violet-strong: #4a2ee0;
+  --color-lux-violet-soft: #eeebfe;
+  --color-lux-green: #15803d;
+  --color-lux-green-soft: #e5f5ea;
+  --color-lux-amber: #b45309;
+  --color-lux-amber-soft: #fdf1dc;
+  --color-lux-rose: #be123c;
+  --color-lux-rose-soft: #fde7ec;
+
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
