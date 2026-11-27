@@ -25,7 +25,7 @@ export function SignupForm() {
       <AuthField id="password" label="Create password" type="password" autoComplete="new-password" />
       <AuthField id="confirm" label="Confirm password" type="password" autoComplete="new-password" />
       <p className="text-xs text-muted-foreground">
-        At least 8 characters with a letter and a number. Your mobile number will be your username.
+        Choose any password you like, even your mobile number. Your mobile number will be your username.
       </p>
       <AuthError message={state.error} />
       <AuthSubmit pending={pending} label="Sign up" pendingLabel="Creating account..." />
