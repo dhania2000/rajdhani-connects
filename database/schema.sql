@@ -677,12 +677,18 @@ INSERT IGNORE INTO token_categories (code, name, description) VALUES
   ('general', 'General Tokens', 'Default token category used for targets and milestone schemes');
 
 INSERT IGNORE INTO gift_catalogue (gift_code, name, category, description, image_url, required_points, display_order) VALUES
-  ('glue-mixer',      'Glue Mixer',      'Tools',       '1400W heavy-duty paddle mixer for tile adhesive, grout and putty. Variable speed with steel paddle.', '/images/gifts/glue-mixer.png',       3500, 1),
-  ('mobile-phone',    'Mobile Phone',    'Electronics', '6.6" Android smartphone with 128GB storage, 50MP camera and 5000mAh battery.',                       '/images/gifts/mobile-phone.png',    12000, 2),
-  ('led-tv',          'LED TV',          'Electronics', '43" Full HD smart LED TV with built-in apps and two HDMI ports.',                                     '/images/gifts/led-tv.png',          25000, 3),
-  ('washing-machine', 'Washing Machine', 'Appliances',  '7kg fully-automatic front load washing machine with quick wash.',                                      '/images/gifts/washing-machine.png', 28000, 4),
-  ('refrigerator',    'Refrigerator',    'Appliances',  '260L frost-free double door refrigerator with inverter compressor.',                                  '/images/gifts/refrigerator.png',    32000, 5),
-  ('motorcycle',      'Motorcycle',      'Vehicles',    '125cc commuter motorcycle with disc brake. Registration charges extra.',                              '/images/gifts/motorcycle.png',      85000, 6);
+  ('tiffin',           'Tiffin',                    'Kitchen',     'Stainless steel multi-tier tiffin lunch box.',             '/images/gifts/tiffin.png',            300,  1),
+  ('press',            'Press',                     'Appliances',  'Electric clothes iron (press) with non-stick soleplate.',  '/images/gifts/press.png',             500,  2),
+  ('home-mixer',       'Home Mixer',                'Kitchen',     'Mixer grinder with stainless steel jars.',                 '/images/gifts/home-mixer.png',        1500, 3),
+  ('dinner-set-steel', 'Dinner Set Steel',          'Kitchen',     'Stainless steel dinner set for the family.',               '/images/gifts/dinner-set-steel.png',  2000, 4),
+  ('glue-mixer',       'Glue Mixer',                'Tools',       'Heavy-duty paddle mixer for tile adhesive, grout and putty.', '/images/gifts/glue-mixer.png',     2500, 5),
+  ('granite-cutter',   'Granite Cutter',            'Tools',       'Electric marble and granite cutter with diamond blade.',   '/images/gifts/granite-cutter.png',    3500, 6),
+  ('gas-stove-3b',     'Gas Stove 3 Burner Glass',  'Kitchen',     'Toughened glass top 3 burner LPG gas stove.',              '/images/gifts/gas-stove.png',         4500, 7),
+  ('washing-machine',  'Washing Machine',           'Appliances',  'Automatic washing machine.',                               '/images/gifts/washing-machine.png',   8000, 8),
+  ('cooler',           'Cooler',                    'Appliances',  'Air cooler for home.',                                     '/images/gifts/cooler.png',            10000, 9),
+  ('fridge',           'Fridge',                    'Appliances',  'Refrigerator for home.',                                   '/images/gifts/refrigerator.png',      15000, 10),
+  ('android-mobile',   'Android Mobile',            'Electronics', 'Android smartphone.',                                      '/images/gifts/mobile-phone.png',      20000, 11),
+  ('electric-scooty',  'Electric Scooty',           'Vehicles',    'Electric scooty. Registration charges extra.',             '/images/gifts/electric-scooty.png',   40000, 12);
 
 -- Stock is unlimited (NULL) until the store sets real quantities in the admin panel.
 INSERT IGNORE INTO gift_availability (gift_id, total_quantity)
