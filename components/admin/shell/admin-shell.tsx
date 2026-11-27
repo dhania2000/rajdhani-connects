@@ -55,11 +55,7 @@ function NavLink({
 function RewardsGroup({ alerts, collapsed, onExpandSidebar, onNavigate }: { alerts: Alerts; collapsed?: boolean; onExpandSidebar?: () => void; onNavigate?: () => void }) {
   const pathname = usePathname()
   const inRewards = isUnder(pathname, REWARDS_BASE)
-  const [open, setOpen] = useState(true)
-
-  useEffect(() => {
-    if (inRewards) setOpen(true)
-  }, [inRewards])
+  const [open, setOpen] = useState(false)
 
   const badgeFor = (slug: string) =>
     slug === 'activities' ? alerts.sales : slug === 'redemptions' ? alerts.redemptions : slug === 'cart-requests' ? alerts.cartRequests : undefined
