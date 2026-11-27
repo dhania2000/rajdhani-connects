@@ -1,5 +1,8 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
-import { Coins, HardHat, Search, ShieldCheck } from 'lucide-react'
+import { Coins, Gift, HardHat, ShieldCheck } from 'lucide-react'
+import { ContractorLiveSearch } from '@/components/admin/contractors/contractor-live-search'
+import { countOpenRedemptions } from '@/lib/server/admin-rewards'
 import { AssignPointsDialog } from '@/components/admin/contractors/assign-points-dialog'
 import { CONTRACTOR_PAGE_SIZE, listContractors } from '@/lib/server/contractors'
 import { ActionForm } from '@/components/admin/action-form'
@@ -32,9 +35,10 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
   const page = Math.max(1, Number(sp.page) || 1)
   const status = sp.status ?? ''
   const q = sp.q?.trim() ?? ''
-  const [{ rows, total }, allProducts, ...tabSummaries] = await Promise.all([
+  const [{ rows, total }, allProducts, openClaims, ...tabSummaries] = await Promise.all([
     listContractors({ q, status: status || undefined, page }),
     listProductOptions(),
+    countOpenRedemptions(),
     ...TABS.map((t) => listContractors({ status: t.value || undefined, page: 1 })),
   ])
   // Assign Points offers only the Tile Adhesive / Glue (code "adhesive") and Epoxy categories.
@@ -61,33 +65,33 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
         title="Contractor Management"
         description={`${fmtNumber(tabSummaries[0].total)} contractors, ranked by points earned to date.`}
         actions={
+          <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/rewards-engine/redemptions?status=new"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-white px-4 text-sm font-semibold text-ink hover:bg-app-bg"
+          >
+            <Gift className="size-4 text-brand" aria-hidden="true" />
+            Gift claims
+            {openClaims > 0 ? (
+              <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-white">{fmtNumber(openClaims)}</span>
+            ) : null}
+          </Link>
           <FormDialog triggerLabel="Add contractor" title="Add contractor" description="The mobile number becomes the username and the first password.">
             <ActionForm action={createContractorAction} submitLabel="Create contractor">
               <ContractorFields />
               <CheckboxInput label="Activate immediately (skip approval)" name="activateNow" defaultChecked />
             </ActionForm>
           </FormDialog>
+          </div>
         }
       />
 
       <StoriesStrip title="Tap a circle to filter" stories={stories} className="" />
 
       <div className="flex">
-        <form className="relative w-full sm:ml-auto sm:w-80" role="search">
-          {status ? <input type="hidden" name="status" value={status} /> : null}
-          <label htmlFor="q" className="sr-only">
-            Search contractors
-          </label>
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-lux-muted" aria-hidden="true" />
-          <input
-            id="q"
-            name="q"
-            type="search"
-            defaultValue={q}
-            placeholder="Name, mobile or code"
-            className="h-12 w-full rounded-full border border-lux-line bg-lux-card pl-12 pr-4 text-[15px] text-lux-ink placeholder:text-lux-muted focus:border-lux-violet focus:outline-none focus:ring-4 focus:ring-lux-violet/15"
-          />
-        </form>
+        <Suspense fallback={null}>
+          <ContractorLiveSearch initialQuery={q} />
+        </Suspense>
       </div>
 
       {rows.length === 0 ? (

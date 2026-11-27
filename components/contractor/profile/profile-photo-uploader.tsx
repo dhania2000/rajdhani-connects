@@ -10,7 +10,7 @@ const MAX_DIMENSION = 1024
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 
 // Phone camera photos are often larger than the 4 MB server limit, so shrink them before upload.
-async function prepareImage(file: File): Promise<Blob> {
+export async function prepareImage(file: File): Promise<Blob> {
   if (file.type === 'image/gif') return file
   const url = URL.createObjectURL(file)
   try {

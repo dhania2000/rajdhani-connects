@@ -149,7 +149,7 @@ function Sidebar({ alerts, collapsed, onExpand, onNavigate }: { alerts: Alerts; 
 function Brand({ brand, logoUrl }: { brand: string; logoUrl?: string }) {
   const [first, ...rest] = brand.split(' ')
   return (
-    <Link href="/admin/dashboard" className="flex min-w-0 items-center gap-2.5">
+    <Link href="/admin/contractors" className="flex min-w-0 items-center gap-2.5">
       {logoUrl ? (
         <BrandLogo className="size-10 shrink-0" src={logoUrl} />
       ) : (
@@ -198,7 +198,7 @@ export function AdminShell({
   const alertCount = alerts.sales + alerts.redemptions + alerts.cartRequests
   const alertItems = [
     { label: 'Sales to approve', count: alerts.sales, href: rewardHref('activities', { status: 'submitted' }), icon: ClipboardList },
-    { label: 'Gift redemption requests', count: alerts.redemptions, href: rewardHref('redemptions', { status: 'requested' }), icon: PackageCheck },
+    { label: 'Gift redemption requests', count: alerts.redemptions, href: rewardHref('redemptions', { status: 'new' }), icon: PackageCheck },
     { label: 'New cart requests', count: alerts.cartRequests, href: rewardHref('cart-requests'), icon: ShoppingCart },
   ]
   const initials = adminName

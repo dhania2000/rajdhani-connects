@@ -66,8 +66,13 @@ export async function contractorSignupAction(_prev: FormState, formData: FormDat
   if (policy) return { error: policy }
   if (password !== confirm) return { error: 'Passwords do not match.' }
 
+  const photo = formData.get('photo')
+  const upload = isUploadedFile(photo) ? await saveImageUpload(photo, null) : null
+  if (upload && !upload.ok) return { error: upload.error }
+
   const result = await registerContractor(parsed.data, password)
   if (!result.ok) return { error: result.error }
+  if (upload?.ok) await setContractorPhoto({ type: 'contractor', id: result.contractorId }, result.contractorId, upload.url)
   await startContractorSession(result.contractorId)
   redirect('/contractor/pending')
 }
