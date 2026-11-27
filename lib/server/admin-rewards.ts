@@ -168,14 +168,34 @@ const STATUS_TITLES: Record<string, string> = {
   cancelled: 'Gift claim cancelled',
 }
 
-export async function listRedemptions(status?: string) {
-  const valid = status && Object.keys(STATUS_TITLES).concat('requested').includes(status)
+/** Simple admin view: each claim is New, Confirmed, Delivered or Deleted. */
+export const REDEMPTION_GROUPS = {
+  new: ['requested', 'under_review'],
+  confirmed: ['approved', 'ready_for_handover'],
+  delivered: ['delivered', 'completed'],
+  deleted: ['rejected', 'cancelled'],
+} as const satisfies Record<string, readonly RedemptionStatus[]>
+
+export type RedemptionGroup = keyof typeof REDEMPTION_GROUPS
+
+export function redemptionGroupOf(status: string): RedemptionGroup {
+  for (const [group, statuses] of Object.entries(REDEMPTION_GROUPS)) {
+    if ((statuses as readonly string[]).includes(status)) return group as RedemptionGroup
+  }
+  return 'new'
+}
+
+export async function listRedemptions(group?: string) {
+  const statuses = group && group in REDEMPTION_GROUPS ? [...REDEMPTION_GROUPS[group as RedemptionGroup]] : null
   return query<{
     id: number
     claim_code: string
     contractor_id: number
     contractor_name: string
     contractor_mobile: string
+    contractor_code: string | null
+    contractor_photo: string | null
+    contractor_city: string | null
     gift_name: string
     required_points: number
     required_tokens: number
@@ -183,17 +203,27 @@ export async function listRedemptions(status?: string) {
     rejection_reason: string | null
     internal_note: string | null
     handover_reference: string | null
+    delivered_at: string | null
     created_at: string
     updated_at: string
   }>(
-    `SELECT r.id, r.claim_code, r.contractor_id, c.name AS contractor_name, c.mobile AS contractor_mobile, r.gift_name,
-            r.required_points, r.required_tokens, r.status, r.rejection_reason, r.internal_note, r.handover_reference, r.created_at, r.updated_at
+    `SELECT r.id, r.claim_code, r.contractor_id, c.name AS contractor_name, c.mobile AS contractor_mobile,
+            c.contractor_code, c.photo_url AS contractor_photo, c.city AS contractor_city, r.gift_name,
+            r.required_points, r.required_tokens, r.status, r.rejection_reason, r.internal_note, r.handover_reference,
+            r.delivered_at, r.created_at, r.updated_at
      FROM redemption_requests r JOIN contractors c ON c.id = r.contractor_id
-     ${valid ? 'WHERE r.status = ?' : ''}
+     ${statuses ? `WHERE r.status IN (${statuses.map(() => '?').join(',')})` : ''}
      ORDER BY FIELD(r.status, 'requested', 'under_review', 'approved', 'ready_for_handover', 'delivered', 'completed', 'rejected', 'cancelled'), r.created_at DESC
      LIMIT 200`,
-    valid ? [status] : [],
+    statuses ?? [],
   )
+}
+
+export async function countOpenRedemptions() {
+  const row = await queryOne<{ open: number }>(
+    "SELECT COUNT(*) AS open FROM redemption_requests WHERE status IN ('requested','under_review','approved','ready_for_handover')",
+  )
+  return Number(row?.open ?? 0)
 }
 
 /** Moves a claim through its lifecycle; reserved points are released on reject/cancel and converted to redeemed on delivery. */

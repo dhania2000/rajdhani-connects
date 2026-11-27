@@ -71,6 +71,7 @@ export interface RewardClaim {
   giftName: string
   points: number
   requestedOn: string
+  deliveredOn?: string | null
   status: ClaimStatus
 }
 

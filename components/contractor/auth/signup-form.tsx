@@ -1,15 +1,21 @@
 'use client'
 
 import Link from 'next/link'
-import { useActionState } from 'react'
+import { useActionState, useRef } from 'react'
 import { contractorSignupAction, type FormState } from '@/app/contractor/actions'
 import { AuthField, AuthError, AuthSubmit } from './auth-fields'
+import { SignupPhotoPicker } from './signup-photo-picker'
 
 export function SignupForm() {
-  const [state, formAction, pending] = useActionState<FormState, FormData>(contractorSignupAction, {})
+  const photoRef = useRef<Blob | null>(null)
+  const [state, formAction, pending] = useActionState<FormState, FormData>((prev, fd) => {
+    if (photoRef.current) fd.set('photo', photoRef.current, 'photo.jpg')
+    return contractorSignupAction(prev, fd)
+  }, {})
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
+      <SignupPhotoPicker onChange={(photo) => (photoRef.current = photo)} />
       <AuthField id="name" label="Full name" autoComplete="name" autoCapitalize="words" maxLength={120} />
       <AuthField id="mobile" label="Mobile number" type="tel" autoComplete="tel-national" inputMode="numeric" maxLength={10} />
       <div className="grid grid-cols-2 gap-3">

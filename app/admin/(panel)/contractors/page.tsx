@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { Coins, HardHat, Search, ShieldCheck } from 'lucide-react'
+import { Coins, Gift, HardHat, Search, ShieldCheck } from 'lucide-react'
+import { countOpenRedemptions } from '@/lib/server/admin-rewards'
 import { AssignPointsDialog } from '@/components/admin/contractors/assign-points-dialog'
 import { CONTRACTOR_PAGE_SIZE, listContractors } from '@/lib/server/contractors'
 import { ActionForm } from '@/components/admin/action-form'
@@ -32,9 +33,10 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
   const page = Math.max(1, Number(sp.page) || 1)
   const status = sp.status ?? ''
   const q = sp.q?.trim() ?? ''
-  const [{ rows, total }, allProducts, ...tabSummaries] = await Promise.all([
+  const [{ rows, total }, allProducts, openClaims, ...tabSummaries] = await Promise.all([
     listContractors({ q, status: status || undefined, page }),
     listProductOptions(),
+    countOpenRedemptions(),
     ...TABS.map((t) => listContractors({ status: t.value || undefined, page: 1 })),
   ])
   // Assign Points offers only the Tile Adhesive / Glue (code "adhesive") and Epoxy categories.
@@ -61,12 +63,24 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
         title="Contractor Management"
         description={`${fmtNumber(tabSummaries[0].total)} contractors, ranked by points earned to date.`}
         actions={
+          <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/rewards-engine/redemptions?status=new"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-white px-4 text-sm font-semibold text-ink hover:bg-app-bg"
+          >
+            <Gift className="size-4 text-brand" aria-hidden="true" />
+            Gift claims
+            {openClaims > 0 ? (
+              <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-white">{fmtNumber(openClaims)}</span>
+            ) : null}
+          </Link>
           <FormDialog triggerLabel="Add contractor" title="Add contractor" description="The mobile number becomes the username and the first password.">
             <ActionForm action={createContractorAction} submitLabel="Create contractor">
               <ContractorFields />
               <CheckboxInput label="Activate immediately (skip approval)" name="activateNow" defaultChecked />
             </ActionForm>
           </FormDialog>
+          </div>
         }
       />
 

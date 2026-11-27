@@ -323,6 +323,29 @@ export async function archiveGiftAction(_: AdminActionState, fd: FormData): Prom
 
 const REDEMPTION_STATUSES: RedemptionStatus[] = ['under_review', 'approved', 'rejected', 'ready_for_handover', 'delivered', 'completed', 'cancelled']
 
+const QUICK_REDEMPTION_STEPS = {
+  confirm: { to: 'approved', message: 'Claim confirmed.' },
+  delete: { to: 'rejected', message: 'Claim deleted. Points returned to the contractor.' },
+  deliver: { to: 'delivered', message: 'Marked as delivered.' },
+} as const satisfies Record<string, { to: RedemptionStatus; message: string }>
+
+export async function quickRedemptionAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
+  const admin = await requireAdmin()
+  const id = idOf(fd)
+  const step = QUICK_REDEMPTION_STEPS[String(fd.get('step')) as keyof typeof QUICK_REDEMPTION_STEPS]
+  if (!id || !step) return { error: 'Choose an action.' }
+  const note = step.to === 'rejected' ? 'Request declined by the store.' : null
+  try {
+    return done(await transitionRedemption(admin, id, step.to, note, null), step.message)
+  } catch (error) {
+    console.error(`Redemption ${id} -> ${step.to} failed`, error)
+    if (error instanceof InsufficientBalanceError || /balance negative/i.test(String((error as Error)?.message))) {
+      return { error: "The contractor's reserved points don't cover this claim. Check their balance, then try again." }
+    }
+    return { error: 'Could not update this claim. Reload the page and try again.' }
+  }
+}
+
 export async function redemptionAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
   const admin = await requireAdmin()
   const id = idOf(fd)

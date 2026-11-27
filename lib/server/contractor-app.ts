@@ -79,8 +79,8 @@ function toDate(value: string) {
 }
 
 export async function getContractorClaims(contractorId: number): Promise<RewardClaim[]> {
-  const rows = await query<{ claim_code: string; gift_code: string; gift_name: string; required_points: number; status: string; created_at: string }>(
-    `SELECT r.claim_code, g.gift_code, r.gift_name, r.required_points, r.status, r.created_at
+  const rows = await query<{ claim_code: string; gift_code: string; gift_name: string; required_points: number; status: string; created_at: string; delivered_at: string | Date | null }>(
+    `SELECT r.claim_code, g.gift_code, r.gift_name, r.required_points, r.status, r.created_at, r.delivered_at
      FROM redemption_requests r JOIN gift_catalogue g ON g.id = r.gift_id
      WHERE r.contractor_id = ? ORDER BY r.id DESC LIMIT 100`,
     [contractorId],
@@ -91,6 +91,7 @@ export async function getContractorClaims(contractorId: number): Promise<RewardC
     giftName: r.gift_name,
     points: Number(r.required_points),
     requestedOn: toDate(r.created_at),
+    deliveredOn: r.delivered_at ? new Date(r.delivered_at).toISOString() : null,
     status: CLAIM_STATUS_MAP[r.status] ?? 'requested',
   }))
 }

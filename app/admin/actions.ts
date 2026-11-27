@@ -15,7 +15,7 @@ export async function adminLoginAction(_prev: AdminFormState, formData: FormData
   if (!email.trim() || !password) return { error: 'Enter your email or username and password.' }
   const result = await loginAdmin(email, password)
   if (!result.ok) return { error: result.error }
-  redirect('/admin/dashboard')
+  redirect('/admin/contractors')
 }
 
 export async function adminLogoutAction() {

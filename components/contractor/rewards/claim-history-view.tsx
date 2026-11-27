@@ -51,6 +51,13 @@ export function ClaimHistoryView() {
                 <StatusPill status={c.status} />
               </div>
 
+              {c.status === 'delivered' && c.deliveredOn ? (
+                <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-success/10 px-3 py-2 text-[13px] font-semibold text-success">
+                  <Check className="size-4" aria-hidden="true" />
+                  Delivered on {formatDate(c.deliveredOn)}
+                </p>
+              ) : null}
+
               {c.status === 'rejected' ? (
                 <p className="mt-3 rounded-lg bg-danger/10 p-3 text-[13px] text-[#b42318]">
                   This request was not approved. Reserved points have been returned to your balance.
