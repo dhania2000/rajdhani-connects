@@ -158,7 +158,7 @@ export async function deliverPushNotification(notificationId: number) {
           await webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } }, payload, options)
         } catch (error) {
           const status = (error as { statusCode?: number }).statusCode
-          if (status === 404 || status === 410) expired.push(t.sub_id)
+          if (isDeadSubscription(status)) expired.push(t.sub_id)
           else console.error('Push delivery failed', status, (error as Error).message)
         }
       }),
@@ -170,8 +170,20 @@ export async function deliverPushNotification(notificationId: number) {
   }
 }
 
-/** Sends a one-off test message to this contractor's own devices. Returns how many devices received it. */
-export async function sendTestPush(contractorId: number) {
+export type TestPushReason = 'no-device' | 'rejected' | 'network' | 'error'
+
+export interface TestPushResult {
+  delivered: number
+  devices: number
+  reason?: TestPushReason
+  detail?: string
+}
+
+/** Push services answer 401/403 when a subscription was made with a different VAPID key, and 404/410 when it expired. */
+const isDeadSubscription = (status?: number) => status === 401 || status === 403 || status === 404 || status === 410
+
+/** Sends a one-off test message to this contractor's own devices and explains any failure. */
+export async function sendTestPush(contractorId: number): Promise<TestPushResult> {
   const keys = await getVapidKeys()
   await ensurePushTables()
   const subs = await query<{ id: number; endpoint: string; p256dh: string; auth: string }>(
@@ -193,8 +205,11 @@ export async function sendTestPush(contractorId: number) {
     TTL: 60 * 10,
     urgency: 'high' as const,
   }
+  if (subs.length === 0) return { delivered: 0, devices: 0, reason: 'no-device' }
+
   let delivered = 0
   const expired: number[] = []
+  const failures: { status?: number; message: string }[] = []
   await Promise.allSettled(
     subs.map(async (s) => {
       try {
@@ -202,15 +217,25 @@ export async function sendTestPush(contractorId: number) {
         delivered++
       } catch (error) {
         const status = (error as { statusCode?: number }).statusCode
-        if (status === 404 || status === 410) expired.push(s.id)
-        else console.error('Test push failed', status, (error as Error).message)
+        const message = ((error as { body?: string }).body || (error as Error).message || 'unknown').slice(0, 160)
+        if (isDeadSubscription(status)) expired.push(s.id)
+        failures.push({ status, message })
+        console.error('Test push failed', status, message)
       }
     }),
   )
   if (expired.length) {
     await execute(`DELETE FROM contractor_push_subscriptions WHERE id IN (${expired.map(() => '?').join(',')})`, expired)
   }
-  return delivered
+  if (delivered > 0) return { delivered, devices: subs.length }
+
+  const first = failures[0]
+  const reason: TestPushReason = expired.length
+    ? 'rejected'
+    : first && first.status === undefined
+      ? 'network'
+      : 'error'
+  return { delivered: 0, devices: subs.length, reason, detail: first ? `${first.status ?? 'no response'}: ${first.message}` : undefined }
 }
 
 /**
