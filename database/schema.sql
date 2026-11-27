@@ -677,7 +677,8 @@ INSERT IGNORE INTO token_categories (code, name, description) VALUES
   ('general', 'General Tokens', 'Default token category used for targets and milestone schemes');
 
 INSERT IGNORE INTO gift_catalogue (gift_code, name, category, description, image_url, required_points, display_order) VALUES
-  ('tiffin',           'Tiffin',                    'Kitchen',     'Stainless steel multi-tier tiffin lunch box.',             '/images/gifts/tiffin.png',            300,  1),
+  ('cash',             'Cash',                      'Cash',        'Claim cash for your points. 1 point = ₹1. Minimum 100 points.', '/images/gifts/cash.png',        100,  0),
+  ('tiffin',           'Tiffin',                    'Kitchen',     'Premium insulated multi-tier lunch box with carry bag.',  '/images/gifts/tiffin.png',            300,  1),
   ('press',            'Press',                     'Appliances',  'Electric clothes iron (press) with non-stick soleplate.',  '/images/gifts/press.png',             500,  2),
   ('home-mixer',       'Home Mixer',                'Kitchen',     'Mixer grinder with stainless steel jars.',                 '/images/gifts/home-mixer.png',        1500, 3),
   ('dinner-set-steel', 'Dinner Set Steel',          'Kitchen',     'Stainless steel dinner set for the family.',               '/images/gifts/dinner-set-steel.png',  2000, 4),
