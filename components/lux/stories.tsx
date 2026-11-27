@@ -26,9 +26,9 @@ function Bubble({ story }: { story: Story }) {
   )
 }
 
-export function StoriesStrip({ title, stories }: { title: string; stories: Story[] }) {
+export function StoriesStrip({ title, stories, className = 'mb-6' }: { title: string; stories: Story[]; className?: string }) {
   return (
-    <section aria-label={title} className="mb-6 rounded-3xl border border-lux-line bg-lux-card px-4 py-4 sm:px-6">
+    <section aria-label={title} className={cn('rounded-3xl border border-lux-line bg-lux-card px-4 py-4 sm:px-6', className)}>
       <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.14em] text-lux-muted">{title}</p>
       <ul className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
         {stories.map((s) => {
