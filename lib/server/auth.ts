@@ -379,9 +379,6 @@ export async function changeContractorPassword(session: ContractorSession, curre
   if (!row || !(await verifyPassword(current, row.password_hash))) {
     return { ok: false as const, error: 'Current password is incorrect.' }
   }
-  if (await verifyPassword(next, row.password_hash)) {
-    return { ok: false as const, error: 'New password must be different from the current one.' }
-  }
   const hash = await hashPassword(next)
   await withTransaction(async (conn) => {
     await execute(

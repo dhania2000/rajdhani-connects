@@ -40,8 +40,8 @@ export function safeEqual(a: string, b: string) {
 }
 
 export function passwordPolicyError(password: string): string | null {
-  if (password.length < 8) return 'Password must be at least 8 characters.'
-  if (password.length > 72) return 'Password must be at most 72 characters.'
-  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return 'Use at least one letter and one number.'
+  if (password.length === 0) return 'Enter a password.'
+  // bcrypt ignores everything after 72 bytes, so longer passwords would silently be truncated.
+  if (Buffer.byteLength(password, 'utf8') > 72) return 'Password is too long.'
   return null
 }
