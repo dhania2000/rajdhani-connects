@@ -37,7 +37,6 @@ export function EarnedRewardsView({ summary, transactions }: { summary: RewardSu
         <p className="relative mt-1 text-[44px] leading-none font-extrabold tracking-tight tabular-nums max-[360px]:text-[36px]">
           {formatPts(availablePoints)}
         </p>
-        <p className="relative mt-2 text-[13px] text-white/60">1 point = ₹1 reward value</p>
         <Link
           href="/contractor/rewards/catalogue"
           className="press relative mt-5 flex h-14 items-center justify-center gap-2 rounded-2xl bg-gold text-[16px] font-bold text-navy transition-colors hover:bg-[#e0b464] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
