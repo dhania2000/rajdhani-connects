@@ -1,5 +1,7 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
-import { Coins, Gift, HardHat, Search, ShieldCheck } from 'lucide-react'
+import { Coins, Gift, HardHat, ShieldCheck } from 'lucide-react'
+import { ContractorLiveSearch } from '@/components/admin/contractors/contractor-live-search'
 import { countOpenRedemptions } from '@/lib/server/admin-rewards'
 import { AssignPointsDialog } from '@/components/admin/contractors/assign-points-dialog'
 import { CONTRACTOR_PAGE_SIZE, listContractors } from '@/lib/server/contractors'
@@ -87,21 +89,9 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
       <StoriesStrip title="Tap a circle to filter" stories={stories} className="" />
 
       <div className="flex">
-        <form className="relative w-full sm:ml-auto sm:w-80" role="search">
-          {status ? <input type="hidden" name="status" value={status} /> : null}
-          <label htmlFor="q" className="sr-only">
-            Search contractors
-          </label>
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-lux-muted" aria-hidden="true" />
-          <input
-            id="q"
-            name="q"
-            type="search"
-            defaultValue={q}
-            placeholder="Name, mobile or code"
-            className="h-12 w-full rounded-full border border-lux-line bg-lux-card pl-12 pr-4 text-[15px] text-lux-ink placeholder:text-lux-muted focus:border-lux-violet focus:outline-none focus:ring-4 focus:ring-lux-violet/15"
-          />
-        </form>
+        <Suspense fallback={null}>
+          <ContractorLiveSearch initialQuery={q} />
+        </Suspense>
       </div>
 
       {rows.length === 0 ? (
