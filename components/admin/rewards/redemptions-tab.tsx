@@ -3,6 +3,7 @@ import { CheckCircle2, XCircle } from 'lucide-react'
 import { listRedemptions, redemptionGroupOf } from '@/lib/server/admin-rewards'
 import { EmptyState, fmtDate, fmtNumber, InitialsAvatar } from '@/components/admin/ui'
 import { ClaimQuickButton } from './claim-quick-button'
+import { DeliveryPhotoUpload } from './delivery-photo-upload'
 import { cn } from '@/lib/utils'
 
 const FILTERS = [
@@ -95,6 +96,10 @@ function ClaimCard({ claim: r }: { claim: Claim }) {
             <CheckCircle2 className="size-4" aria-hidden="true" />
             Delivered{r.delivered_at ? ` on ${fmtDate(r.delivered_at)}` : ''}
           </p>
+        ) : null}
+
+        {group === 'delivered' ? (
+          <DeliveryPhotoUpload contractor={{ id: r.contractor_id, name: r.contractor_name }} giftName={r.gift_name} />
         ) : null}
 
         {group === 'deleted' ? (
