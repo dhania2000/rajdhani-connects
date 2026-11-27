@@ -3,15 +3,15 @@
 import { headers } from 'next/headers'
 import { z } from 'zod'
 import { requireContractor } from '@/lib/server/auth'
-import { getPushPublicKey, removePushSubscription, savePushSubscription, sendTestPush } from '@/lib/server/push'
+import { getPushPublicKey, removePushSubscription, savePushSubscription, sendTestPush, type TestPushResult } from '@/lib/server/push'
 
-export async function sendTestPushAction(): Promise<{ delivered: number }> {
+export async function sendTestPushAction(): Promise<TestPushResult> {
   const session = await requireContractor()
   try {
-    return { delivered: await sendTestPush(session.contractorId) }
+    return await sendTestPush(session.contractorId)
   } catch (error) {
     console.error('Test push unavailable', error)
-    return { delivered: 0 }
+    return { delivered: 0, devices: 0, reason: 'error', detail: (error as Error).message?.slice(0, 160) }
   }
 }
 

@@ -66,13 +66,27 @@ export function PhoneNotificationsCard() {
 
   async function sendTest() {
     setBusy(true)
+    setMessage(null)
     try {
-      await subscribeDevice()
-      const { delivered } = await sendTestPushAction()
-      if (delivered > 0) toast.success('Test sent. It should pop up on your phone in a few seconds.')
-      else toast.error('This phone is not registered yet. Turn notifications off and on in browser settings, then try again.')
-    } catch {
-      toast.error('Could not send a test notification.')
+      let registered = await subscribeDevice()
+      let result = await sendTestPushAction()
+
+      if (result.delivered === 0 && (result.reason === 'rejected' || result.reason === 'no-device')) {
+        registered = await subscribeDevice(true)
+        result = await sendTestPushAction()
+      }
+
+      if (result.delivered > 0) {
+        toast.success('Test sent. It should pop up on your phone in a few seconds.')
+      } else if (!registered) {
+        toast.error('Could not register this phone with the server. Check your internet and try again.')
+      } else if (result.reason === 'network') {
+        toast.error(`The server could not reach the notification service. Please try again later. (${result.detail ?? 'no response'})`)
+      } else {
+        toast.error(`Phone is registered but the test was not delivered. (${result.detail ?? result.reason ?? 'unknown'})`)
+      }
+    } catch (error) {
+      toast.error(`Could not send a test notification. (${(error as Error).message || 'unknown error'})`)
     } finally {
       setBusy(false)
     }

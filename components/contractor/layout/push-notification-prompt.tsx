@@ -14,7 +14,7 @@ function urlBase64ToUint8Array(base64: string) {
 }
 
 function sameKey(current: ArrayBuffer | null, publicKey: string) {
-  if (!current) return true
+  if (!current) return false
   const a = new Uint8Array(current)
   const b = urlBase64ToUint8Array(publicKey)
   return a.length === b.length && a.every((byte, i) => byte === b[i])
@@ -32,14 +32,17 @@ function snoozed() {
   }
 }
 
-/** Subscribes this device and stores it on the server, so app notifications also reach the phone. */
-export async function subscribeDevice() {
+/**
+ * Subscribes this device and stores it on the server, so app notifications also reach the phone.
+ * `fresh` throws away the browser's current subscription first, for when the push service rejected it.
+ */
+export async function subscribeDevice(fresh = false) {
   const registration = await navigator.serviceWorker.register('/sw.js')
   await navigator.serviceWorker.ready
   const publicKey = await getPushPublicKeyAction()
   if (!publicKey) return false
   let subscription = await registration.pushManager.getSubscription()
-  if (subscription && !sameKey(subscription.options.applicationServerKey, publicKey)) {
+  if (subscription && (fresh || !sameKey(subscription.options.applicationServerKey, publicKey))) {
     // Subscribed with an older server key: every push to it would be rejected, so renew it.
     await subscription.unsubscribe().catch(() => {})
     subscription = null
