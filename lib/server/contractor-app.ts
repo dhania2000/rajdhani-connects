@@ -241,7 +241,8 @@ function toGift(row: GiftRow): Gift {
 // New file names bust browser/CDN caches of the old images; maps rows not yet migrated.
 const RENAMED_GIFT_IMAGES: Record<string, string> = {
   '/images/gifts/tiffin.png': '/images/gifts/tiffin-luxury.png',
-  '/images/gifts/dinner-set-steel.png': '/images/gifts/dinner-set-luxury.png',
+  '/images/gifts/dinner-set-steel.png': '/images/gifts/dinner-set-wide.png',
+  '/images/gifts/dinner-set-luxury.png': '/images/gifts/dinner-set-wide.png',
   '/images/gifts/washing-machine.png': '/images/gifts/washing-machine-red.png',
   '/images/gifts/cooler.png': '/images/gifts/cooler-blue.png',
 }
