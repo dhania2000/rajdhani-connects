@@ -233,9 +233,17 @@ function toGift(row: GiftRow): Gift {
     name: row.name,
     description: row.description ?? '',
     points: Number(row.required_points),
-    image: row.image_url ?? '/placeholder.svg',
-    availability: giftAvailability(row),
+  image: row.image_url ? (RENAMED_GIFT_IMAGES[row.image_url] ?? row.image_url) : '/placeholder.svg',
+  availability: giftAvailability(row),
   }
+}
+
+// New file names bust browser/CDN caches of the old images; maps rows not yet migrated.
+const RENAMED_GIFT_IMAGES: Record<string, string> = {
+  '/images/gifts/tiffin.png': '/images/gifts/tiffin-luxury.png',
+  '/images/gifts/dinner-set-steel.png': '/images/gifts/dinner-set-luxury.png',
+  '/images/gifts/washing-machine.png': '/images/gifts/washing-machine-red.png',
+  '/images/gifts/cooler.png': '/images/gifts/cooler-blue.png',
 }
 
 const GIFT_SELECT = `SELECT g.gift_code, g.name, g.description, g.image_url, g.required_points, g.redemption_enabled,
