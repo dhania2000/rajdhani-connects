@@ -72,29 +72,8 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
 
       <StoriesStrip title="Tap a circle to filter" stories={stories} className="" />
 
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-        <nav aria-label="Filter by status" className="flex flex-wrap gap-2">
-          {TABS.map((t, i) => {
-            const active = status === t.value
-            return (
-              <Link
-                key={t.value}
-                href={href({ status: t.value, page: '' })}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[14px] font-semibold transition-colors',
-                  active ? 'border-lux-ink bg-lux-ink text-white' : 'border-lux-line bg-lux-card text-lux-ink hover:bg-lux-gold-soft',
-                )}
-              >
-                {t.label}
-                <span className={cn('rounded-full px-2 text-[12px] font-bold tabular-nums', active ? 'bg-white/15' : 'bg-lux-canvas text-lux-muted')}>
-                  {fmtNumber(tabSummaries[i].total)}
-                </span>
-              </Link>
-            )
-          })}
-        </nav>
-        <form className="relative w-full xl:ml-auto xl:w-80" role="search">
+      <div className="flex">
+        <form className="relative w-full sm:ml-auto sm:w-80" role="search">
           {status ? <input type="hidden" name="status" value={status} /> : null}
           <label htmlFor="q" className="sr-only">
             Search contractors
