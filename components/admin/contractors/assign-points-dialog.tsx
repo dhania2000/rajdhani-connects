@@ -23,6 +23,7 @@ export function AssignPointsDialog({
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
   showTrigger = true,
+  triggerClassName,
 }: {
   contractor: { id: number; name: string; mobile: string }
   products: ProductOption[]
@@ -30,6 +31,8 @@ export function AssignPointsDialog({
   open?: boolean
   onOpenChange?: (open: boolean) => void
   showTrigger?: boolean
+  /** Replaces the default small button styling with a custom button. */
+  triggerClassName?: string
 }) {
   const id = useId()
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
@@ -70,7 +73,7 @@ export function AssignPointsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {showTrigger ? (
-        <DialogTrigger render={<Button size="sm" className="h-9 px-3" />}>
+        <DialogTrigger render={triggerClassName ? <button type="button" className={triggerClassName} /> : <Button size="sm" className="h-9 px-3" />}>
           <Coins aria-hidden="true" />
           Assign Points
         </DialogTrigger>

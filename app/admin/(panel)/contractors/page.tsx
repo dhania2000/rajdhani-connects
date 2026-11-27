@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { Coins, Eye, HardHat, Search, ShieldCheck } from 'lucide-react'
+import { Coins, HardHat, Search, ShieldCheck } from 'lucide-react'
+import { AssignPointsDialog } from '@/components/admin/contractors/assign-points-dialog'
 import { CONTRACTOR_PAGE_SIZE, listContractors } from '@/lib/server/contractors'
 import { ActionForm } from '@/components/admin/action-form'
 import { FormDialog } from '@/components/admin/form-dialog'
@@ -8,7 +9,7 @@ import { ContractorFields } from '@/components/admin/contractors/contractor-fiel
 import { ContractorRowActions } from '@/components/admin/contractors/contractor-row-actions'
 import { StoriesStrip, type Story } from '@/components/admin/dashboard/stories'
 import { listProductOptions } from '@/lib/server/catalogue-admin'
-import { EmptyState, fmtNumber, InitialsAvatar, PageHeader, StatusBadge } from '@/components/admin/ui'
+import { EmptyState, fmtNumber, InitialsAvatar, PageHeader } from '@/components/admin/ui'
 import { cn } from '@/lib/utils'
 import { createContractorAction } from '../panel-actions'
 
@@ -151,11 +152,6 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge status={c.account_status} />
-                  {c.area || c.city ? <span className="truncate text-[12.5px] text-lux-muted">{[c.area, c.city].filter(Boolean).join(', ')}</span> : null}
-                </div>
-
                 <div className="flex items-center justify-between gap-3 rounded-2xl bg-lux-canvas px-4 py-3">
                   <span className="flex items-center gap-2 text-[13px] font-semibold text-lux-muted">
                     <Coins className="size-4 shrink-0 text-lux-gold" aria-hidden="true" />
@@ -166,13 +162,11 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
                   </span>
                 </div>
 
-                <Link
-                  href={`/admin/contractors/${c.id}`}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-lux-line bg-lux-card px-4 text-[14px] font-bold text-lux-ink transition-colors hover:bg-lux-gold-soft"
-                >
-                  <Eye className="size-4" aria-hidden="true" />
-                  View profile
-                </Link>
+                <AssignPointsDialog
+                  contractor={{ id: c.id, name: c.name, mobile: c.mobile }}
+                  products={products}
+                  triggerClassName="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-lux-line bg-lux-card px-4 text-[14px] font-bold text-lux-ink transition-colors hover:bg-lux-gold-soft [&_svg]:size-4"
+                />
               </li>
             )
           })}
