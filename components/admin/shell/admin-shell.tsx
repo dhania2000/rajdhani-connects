@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   Bell, BookOpen, ChevronDown, ClipboardList, Crown, Gift, HardHat, LayoutDashboard, LogOut, Menu, PackageCheck, PanelLeftClose, PanelLeftOpen, Search,
-  ShoppingCart, Smartphone, Trophy,
+  ShoppingCart, Smartphone, Trophy, UserCog, UserRound,
 } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -317,6 +317,16 @@ export function AdminShell({
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem render={<Link href="/admin/profile" />}>
+                  <UserRound className="size-4" aria-hidden="true" />
+                  My profile
+                </DropdownMenuItem>
+                {adminRole === 'super_admin' ? (
+                  <DropdownMenuItem render={<Link href="/admin/admins" />}>
+                    <UserCog className="size-4" aria-hidden="true" />
+                    Admin management
+                  </DropdownMenuItem>
+                ) : null}
                 <DropdownMenuItem render={<Link href="/admin/dashboard" />}>
                   <LayoutDashboard className="size-4" aria-hidden="true" />
                   Dashboard
