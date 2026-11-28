@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { AlertTriangle, ArrowLeft, BookOpen, Coins, Gift, History, ShoppingBag, Clock, KeyRound, SlidersHorizontal } from 'lucide-react'
-import { getContractorDetail, type AccountStatus, type StatusAction } from '@/lib/server/contractors'
+import { canManageContractor, getContractorDetail, type AccountStatus, type StatusAction } from '@/lib/server/contractors'
 import { getContractorPerformance, listGifts } from '@/lib/server/admin-rewards'
 import { ActionForm } from '@/components/admin/action-form'
 import { FormDialog } from '@/components/admin/form-dialog'
@@ -10,6 +10,8 @@ import { ContractorFields } from '@/components/admin/contractors/contractor-fiel
 import { ContractorAppPanels } from '@/components/admin/contractors/contractor-app-panels'
 import { AssignPointsDialog } from '@/components/admin/contractors/assign-points-dialog'
 import { listProductOptions } from '@/lib/server/catalogue-admin'
+import { requireAdmin } from '@/lib/server/auth'
+import { listAdminOptions } from '@/lib/server/admins'
 import { DataTable, EmptyState, fmtCurrency, fmtDate, fmtNumber, InitialsAvatar, Panel, StatCard, StatusBadge, Td } from '@/components/admin/ui'
 import {
   adjustPointsAction,
@@ -41,6 +43,10 @@ export default async function ContractorDetailPage({ params }: { params: Promise
   const { id: rawId } = await params
   const id = Number(rawId)
   if (!Number.isInteger(id) || id <= 0) notFound()
+  const admin = await requireAdmin()
+  if (!(await canManageContractor(admin, id))) notFound()
+  const isSuper = admin.role === 'super_admin'
+  const adminOptions = isSuper ? (await listAdminOptions()).map((a) => ({ id: Number(a.id), name: a.name, role: a.role })) : undefined
   const detail = await getContractorDetail(id)
   if (!detail) notFound()
   const { contractor: c, balance, transactions, history, redemptions } = detail
@@ -73,6 +79,7 @@ export default async function ContractorDetailPage({ params }: { params: Promise
           <h1 className="mt-1 text-balance break-words text-2xl font-extrabold tracking-tight text-lux-ink sm:text-3xl">{c.name}</h1>
           <p className="mt-1 break-words text-[14px] font-semibold text-lux-muted tabular-nums">
             {c.contractor_code} &middot; {c.mobile} &middot; Joined {fmtDate(c.joining_date)}
+            {c.added_by_name ? <> &middot; Added by {c.added_by_name}</> : null}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <StatusBadge status={c.account_status} />
@@ -85,7 +92,7 @@ export default async function ContractorDetailPage({ params }: { params: Promise
           <FormDialog triggerLabel="Edit details" title="Edit contractor" variant="edit">
             <ActionForm action={updateContractorAction} submitLabel="Save changes">
               <input type="hidden" name="id" value={c.id} />
-              <ContractorFields c={c} />
+              <ContractorFields c={c} admins={adminOptions} defaultAddedBy={c.added_by_admin_id} />
             </ActionForm>
           </FormDialog>
           <AssignPointsDialog contractor={{ id: c.id, name: c.name, mobile: c.mobile }} products={products} />

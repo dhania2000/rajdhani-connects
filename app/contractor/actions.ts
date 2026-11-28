@@ -13,6 +13,7 @@ import {
 } from '@/lib/server/auth'
 import { contractorSignupSchema, registerContractor, requestContractorPasswordReset } from '@/lib/server/contractors'
 import { resolveReferrer } from '@/lib/server/referrals'
+import { isActiveAdmin } from '@/lib/server/admins'
 import { isDbConfigured } from '@/lib/server/db'
 import { passwordPolicyError } from '@/lib/server/passwords'
 import {
@@ -72,11 +73,15 @@ export async function contractorSignupAction(_prev: FormState, formData: FormDat
   if (referralCode && !referrer) return { error: 'Referral code not found. Check the code or leave it empty.' }
   if (referrer && referralCode.replace(/\D/g, '') === parsed.data.mobile) return { error: 'You cannot refer yourself.' }
 
+  const addedByRaw = Number(formData.get('addedByAdminId'))
+  const addedBy = Number.isInteger(addedByRaw) && addedByRaw > 0 ? addedByRaw : null
+  if (formData.has('addedByAdminId') && (!addedBy || !(await isActiveAdmin(addedBy)))) return { error: 'Choose who added you from the Added By list.' }
+
   const photo = formData.get('photo')
   const upload = isUploadedFile(photo) ? await saveImageUpload(photo, null) : null
   if (upload && !upload.ok) return { error: upload.error }
 
-  const result = await registerContractor(parsed.data, password, referrer?.id ?? null)
+  const result = await registerContractor(parsed.data, password, referrer?.id ?? null, addedBy)
   if (!result.ok) return { error: result.error }
   if (upload?.ok) await setContractorPhoto({ type: 'contractor', id: result.contractorId }, result.contractorId, upload.url)
   await startContractorSession(result.contractorId)

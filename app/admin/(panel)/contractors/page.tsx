@@ -15,6 +15,8 @@ import { listProductOptions } from '@/lib/server/catalogue-admin'
 import { EmptyState, fmtNumber, InitialsAvatar, PageHeader } from '@/components/admin/ui'
 import { cn } from '@/lib/utils'
 import { createContractorAction } from '../panel-actions'
+import { requireAdmin } from '@/lib/server/auth'
+import { listAdminOptions } from '@/lib/server/admins'
 
 const TABS = [
   { value: '', label: 'All', short: 'All' },
@@ -35,11 +37,14 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
   const page = Math.max(1, Number(sp.page) || 1)
   const status = sp.status ?? ''
   const q = sp.q?.trim() ?? ''
+  const admin = await requireAdmin()
+  const isSuper = admin.role === 'super_admin'
+  const adminOptions = isSuper ? (await listAdminOptions()).map((a) => ({ id: Number(a.id), name: a.name, role: a.role })) : undefined
   const [{ rows, total }, allProducts, openClaims, ...tabSummaries] = await Promise.all([
-    listContractors({ q, status: status || undefined, page }),
+    listContractors({ q, status: status || undefined, page }, admin),
     listProductOptions(),
     countOpenRedemptions(),
-    ...TABS.map((t) => listContractors({ status: t.value || undefined, page: 1 })),
+    ...TABS.map((t) => listContractors({ status: t.value || undefined, page: 1 }, admin)),
   ])
   // Assign Points offers only the Tile Adhesive / Glue (code "adhesive") and Epoxy categories.
   const products = allProducts.filter((p) => p.categorySlug === 'adhesive' || p.categorySlug === 'epoxy' || /epoxy/i.test(p.category))
@@ -63,7 +68,7 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
       <PageHeader
         eyebrow="Contractors"
         title="Contractor Management"
-        description={`${fmtNumber(tabSummaries[0].total)} contractors, ranked by points earned to date.`}
+        description={`${fmtNumber(tabSummaries[0].total)} ${isSuper ? 'contractors' : 'contractors added by you'}, ranked by points earned to date.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -78,7 +83,7 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
           </Link>
           <FormDialog triggerLabel="Add contractor" title="Add contractor" description="The mobile number becomes the username and the first password.">
             <ActionForm action={createContractorAction} submitLabel="Create contractor">
-              <ContractorFields />
+              <ContractorFields admins={adminOptions} defaultAddedBy={admin.adminId} />
               <CheckboxInput label="Activate immediately (skip approval)" name="activateNow" defaultChecked />
             </ActionForm>
           </FormDialog>
@@ -129,6 +134,7 @@ export default async function ContractorsPage({ searchParams }: { searchParams: 
                     <p className="truncate text-[13px] text-lux-muted tabular-nums">
                       {c.mobile} &middot; {c.contractor_code}
                     </p>
+                    {isSuper && c.added_by_name ? <p className="truncate text-[12px] font-semibold text-lux-violet">Added by {c.added_by_name}</p> : null}
                   </Link>
                   <div className="-mr-1 shrink-0">
                     <ContractorRowActions contractor={{ id: c.id, name: c.name, mobile: c.mobile }} code={c.contractor_code} products={products} />

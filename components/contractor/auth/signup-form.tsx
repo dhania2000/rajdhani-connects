@@ -6,7 +6,7 @@ import { contractorSignupAction, type FormState } from '@/app/contractor/actions
 import { AuthField, AuthError, AuthSubmit } from './auth-fields'
 import { SignupPhotoPicker } from './signup-photo-picker'
 
-export function SignupForm({ referralCode = '' }: { referralCode?: string }) {
+export function SignupForm({ referralCode = '', admins = [] }: { referralCode?: string; admins?: { id: number; name: string; role: string }[] }) {
   const photoRef = useRef<Blob | null>(null)
   const [state, formAction, pending] = useActionState<FormState, FormData>((prev, fd) => {
     if (photoRef.current) fd.set('photo', photoRef.current, 'photo.jpg')
@@ -31,6 +31,30 @@ export function SignupForm({ referralCode = '' }: { referralCode?: string }) {
         defaultValue={referralCode}
         placeholder="e.g. RTS-C-00012 or mobile number"
       />
+      {admins.length > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="addedByAdminId" className="text-sm font-medium text-ink">
+            Added By
+          </label>
+          <select
+            id="addedByAdminId"
+            name="addedByAdminId"
+            required
+            defaultValue=""
+            className="h-11 w-full rounded-lg border border-border bg-white px-3 text-[15px] text-ink outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25"
+          >
+            <option value="" disabled>
+              Select who added you
+            </option>
+            {admins.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+                {a.role === 'super_admin' ? ' (Super Admin)' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
       <AuthField id="password" label="Create password" type="password" autoComplete="new-password" />
       <AuthField id="confirm" label="Confirm password" type="password" autoComplete="new-password" />
       <p className="text-xs text-muted-foreground">

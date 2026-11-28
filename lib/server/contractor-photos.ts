@@ -68,6 +68,11 @@ export async function finishContractorPhotoUpload(admin: AdminSession, contracto
   return { ok: true as const }
 }
 
+export async function photoOwner(photoId: number) {
+  const row = await queryOne<{ contractor_id: number }>('SELECT contractor_id FROM contractor_photos WHERE id = ?', [photoId])
+  return row ? Number(row.contractor_id) : null
+}
+
 export async function deleteContractorPhoto(admin: AdminSession, photoId: number) {
   const photo = await queryOne<{ contractor_id: number }>('SELECT contractor_id FROM contractor_photos WHERE id = ?', [photoId])
   if (!photo) return { ok: false as const, error: 'Photo not found.' }
