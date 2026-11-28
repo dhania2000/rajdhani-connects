@@ -101,6 +101,15 @@ async function runMigrations() {
     )
     if (has.length === 0) await getPool().query(ddl)
   }
+  // Referrals: which contractor invited this one.
+  const [hasReferrer] = await getPool().query<RowDataPacket[]>(
+    "SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'contractors' AND column_name = 'referred_by_contractor_id'",
+  )
+  if (hasReferrer.length === 0) {
+    await getPool().query(
+      'ALTER TABLE contractors ADD COLUMN referred_by_contractor_id BIGINT UNSIGNED NULL, ADD INDEX idx_contractors_referred_by (referred_by_contractor_id)',
+    )
+  }
   await getPool().query(ENQUIRIES_DDL)
   await getPool().query(ENQUIRY_ITEMS_DDL)
   // Cart items created before amount/activity_id existed.

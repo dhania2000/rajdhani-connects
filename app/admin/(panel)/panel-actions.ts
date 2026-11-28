@@ -6,6 +6,7 @@ import { requireAdmin } from '@/lib/server/auth'
 import { InsufficientBalanceError } from '@/lib/server/ledger'
 import { completeCartRequest, saveCartRequestItems, setCartRequestStatus, type CartLineEdit } from '@/lib/server/enquiries'
 import { isUploadedFile, saveImageUpload } from '@/lib/server/media'
+import { referralSettingsSchema, saveReferralSettings } from '@/lib/server/referrals'
 import { addContractorPhoto, deleteContractorPhoto, finishContractorPhotoUpload, listContractorPhotos, type ContractorPhoto } from '@/lib/server/contractor-photos'
 import {
   adjustContractorPoints,
@@ -419,6 +420,15 @@ export async function saveAppContentAction(_: AdminActionState, fd: FormData): P
   // The logo shows on every page (both panels, favicon, phone icons), so refresh everything.
   revalidatePath('/', 'layout')
   return done(result, 'Contractor app content saved.')
+}
+
+export async function saveReferralSettingsAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
+  const admin = await requireAdmin()
+  const parsed = parse(referralSettingsSchema, { ...entries(fd), enabled: fd.get('enabled') === 'on' })
+  if ('error' in parsed) return { error: parsed.error }
+  const result = await saveReferralSettings(admin, parsed.data)
+  revalidatePath('/contractor', 'layout')
+  return done(result, 'Referral settings saved.')
 }
 
 // Product catalogue -----------------------------------------------------------

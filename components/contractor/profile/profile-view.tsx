@@ -24,7 +24,7 @@ const prefLabels: Record<keyof NotificationPreferences, string> = {
   sms: 'SMS alerts',
 }
 
-export function ProfileView() {
+export function ProfileView({ referralSlot }: { referralSlot?: React.ReactNode }) {
   const router = useRouter()
   const { profile, preferences, setPreference, storePhone, content } = useContractor()
   const [panel, setPanel] = useState<Panel>('none')
@@ -66,6 +66,8 @@ export function ProfileView() {
           ))}
         </dl>
       </section>
+
+      {referralSlot}
 
       <PhoneNotificationsCard />
 
