@@ -13,6 +13,8 @@ interface AuthFieldProps {
   maxLength?: number
   autoCapitalize?: string
   labelAction?: React.ReactNode
+  defaultValue?: string
+  placeholder?: string
 }
 
 export function AuthField({
@@ -25,6 +27,8 @@ export function AuthField({
   maxLength,
   autoCapitalize = 'none',
   labelAction,
+  defaultValue,
+  placeholder,
 }: AuthFieldProps) {
   const isPassword = type === 'password'
   const [visible, setVisible] = useState(false)
@@ -48,6 +52,8 @@ export function AuthField({
           autoComplete={autoComplete}
           inputMode={inputMode}
           autoCapitalize={autoCapitalize}
+          defaultValue={defaultValue}
+          placeholder={placeholder}
           spellCheck={false}
           className={`h-11 w-full rounded-lg border border-border bg-white px-3 text-[15px] text-ink outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25 ${isPassword ? 'pr-11' : ''}`}
         />

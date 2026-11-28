@@ -5,10 +5,12 @@ import { Coins, Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { ActionForm } from '@/components/admin/action-form'
+import { QuantityInput } from '@/components/shared/quantity-input'
 import type { ProductOption } from '@/lib/server/catalogue-admin'
 import { assignPointsAction } from '@/app/admin/(panel)/panel-actions'
 
-const inputClass = 'h-10 w-full rounded-lg border border-border bg-white px-3 text-sm text-ink outline-none focus:border-brand'
+// 16px text on phones: iPhone zooms into smaller inputs on focus, which pushed the close button off-screen.
+const inputClass = 'h-10 w-full rounded-lg border border-border bg-white px-3 text-base text-ink outline-none focus:border-brand sm:text-sm'
 const fmt = (n: number) => n.toLocaleString('en-IN')
 const unitLabel = (unit: string) => unit.replace(/^per\s+/i, '')
 
@@ -78,19 +80,19 @@ export function AssignPointsDialog({
           Assign Points
         </DialogTrigger>
       ) : null}
-      <DialogContent className="flex max-h-[92vh] flex-col overflow-hidden sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Assign points to {contractor.name}</DialogTitle>
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-2xl">
+        <DialogHeader className="shrink-0 pr-8">
+          <DialogTitle className="leading-snug">Assign points to {contractor.name}</DialogTitle>
           <DialogDescription>{contractor.mobile} &middot; Add products to work out the points, or just type the points below.</DialogDescription>
         </DialogHeader>
-        <ActionForm action={assignPointsAction} submitLabel="Assign points" className="min-h-0 flex-1">
+        <ActionForm action={assignPointsAction} submitLabel="Assign points" className="min-h-0 flex-1" onSuccess={() => onOpenChange(false)}>
           <input type="hidden" name="id" value={contractor.id} />
           <input type="hidden" name="idempotencyKey" value={key} />
           {picked.map((p) => (
             <input key={p.id} type="hidden" name={`qty_${p.id}`} value={qty[p.id]} />
           ))}
 
-          <div className="-mx-1 max-h-[46vh] overflow-y-auto px-1">
+          <div className="-mx-1 min-h-24 flex-1 overflow-y-auto overscroll-contain px-1">
             {products.length === 0 ? (
               <p className="rounded-lg bg-app-bg p-3 text-sm text-ink-muted">No products yet. Add them in Rewards Engine &gt; Product Catalogue.</p>
             ) : (
@@ -126,14 +128,11 @@ export function AssignPointsDialog({
                               <button type="button" onClick={() => setQuantity(p.id, q - 1)} className="flex size-8 items-center justify-center text-brand" aria-label="Decrease quantity">
                                 <Minus className="size-3.5" />
                               </button>
-                              <input
-                                type="number"
-                                min={0}
-                                inputMode="numeric"
+                              <QuantityInput
                                 value={q}
-                                onChange={(e) => setQuantity(p.id, Number(e.target.value))}
+                                onChange={(next) => setQuantity(p.id, next)}
                                 aria-label={`${p.name} quantity`}
-                                className="w-12 bg-transparent text-center text-sm font-bold text-brand tabular-nums outline-none"
+                                className="w-12 bg-transparent text-center text-base font-bold text-brand outline-none sm:text-sm"
                               />
                               <button type="button" onClick={() => setQuantity(p.id, q + 1)} className="flex size-8 items-center justify-center text-brand" aria-label="Increase quantity">
                                 <Plus className="size-3.5" />

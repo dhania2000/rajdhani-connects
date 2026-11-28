@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Bell, ChevronRight, HelpCircle, KeyRound, LogOut, MessageCircle, Phone, Smartphone } from 'lucide-react'
+import { Bell, ChevronRight, HelpCircle, KeyRound, Languages, LogOut, MessageCircle, Phone, Smartphone } from 'lucide-react'
+import { LanguageDialog, useCurrentLanguage } from '@/components/shared/language-switcher'
 import { contractorLogoutAction } from '@/app/contractor/actions'
 import { formatDate } from '@/lib/format'
 import type { NotificationPreferences } from '@/lib/types'
@@ -23,11 +24,13 @@ const prefLabels: Record<keyof NotificationPreferences, string> = {
   sms: 'SMS alerts',
 }
 
-export function ProfileView() {
+export function ProfileView({ referralSlot }: { referralSlot?: React.ReactNode }) {
   const router = useRouter()
   const { profile, preferences, setPreference, storePhone, content } = useContractor()
   const [panel, setPanel] = useState<Panel>('none')
   const [loggingOut, setLoggingOut] = useState(false)
+  const [languageOpen, setLanguageOpen] = useState(false)
+  const language = useCurrentLanguage()
   const [pending, startTransition] = useTransition()
   const phoneDigits = storePhone.replace(/\D/g, '')
 
@@ -64,9 +67,12 @@ export function ProfileView() {
         </dl>
       </section>
 
+      {referralSlot}
+
       <PhoneNotificationsCard />
 
       <section className="overflow-hidden rounded-xl bg-white shadow-[0_1px_4px_rgba(28,35,64,0.08)]" aria-label="Settings">
+        <MenuRow icon={Languages} label="Language" value={language.native} onClick={() => setLanguageOpen(true)} />
         <MenuRow icon={KeyRound} label="Change Password" onClick={() => router.push('/contractor/change-password')} />
         <MenuRow icon={Bell} label="Notification Preferences" expanded={panel === 'preferences'} onClick={() => setPanel(panel === 'preferences' ? 'none' : 'preferences')} />
         {panel === 'preferences' && (
@@ -113,6 +119,8 @@ export function ProfileView() {
         <MenuRow icon={LogOut} label="Logout" danger onClick={() => setLoggingOut(true)} />
       </section>
 
+      <LanguageDialog open={languageOpen} onOpenChange={setLanguageOpen} />
+
       <ConfirmationDialog
         open={loggingOut}
         busy={pending}
@@ -133,12 +141,14 @@ function MenuRow({
   onClick,
   danger,
   expanded,
+  value,
 }: {
   icon: typeof Bell
   label: string
   onClick: () => void
   danger?: boolean
   expanded?: boolean
+  value?: string
 }) {
   return (
     <button
@@ -149,6 +159,11 @@ function MenuRow({
     >
       <Icon className={cn('size-[18px]', danger ? 'text-danger' : 'text-brand')} aria-hidden="true" />
       <span className={cn('flex-1 text-sm font-medium', danger ? 'text-danger' : 'text-ink')}>{label}</span>
+      {value && (
+        <span translate="no" className="notranslate text-[13px] font-semibold text-brand">
+          {value}
+        </span>
+      )}
       {!danger && <ChevronRight className={cn('size-4 text-ink-muted transition-transform', expanded && 'rotate-90')} aria-hidden="true" />}
     </button>
   )

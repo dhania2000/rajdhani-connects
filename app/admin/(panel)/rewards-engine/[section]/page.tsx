@@ -39,6 +39,7 @@ export default async function RewardsSectionPage({
       {section.slug === 'cart-requests' && <CartRequestsTab status={sp.status} />}
       {section.slug === 'gifts' && <GiftsTab />}
       {section.slug === 'redemptions' && <RedemptionsTab status={sp.status} />}
+      {section.slug === 'referrals' && <ReferralsTab />}
       {section.slug === 'offers' && <OffersTab />}
       {section.slug === 'app-content' && <AppContentTab section="content" />}
       {section.slug === 'notifications' && <NotificationsTab />}

@@ -5,6 +5,7 @@ import { writeAudit } from './audit'
 import { generateTemporaryPassword, hashPassword } from './passwords'
 import { revokeAllSessions, type AdminSession } from './auth'
 import { postLedgerEntry, InsufficientBalanceError } from './ledger'
+import { awardReferralOnApproval, pushReferralNotifications } from './referrals'
 
 export type AccountStatus = 'pending_approval' | 'active' | 'suspended' | 'inactive' | 'archived'
 export type VerificationStatus = 'pending' | 'verified' | 'rejected'
@@ -173,14 +174,15 @@ export type ContractorSignupInput = z.infer<typeof contractorSignupSchema>
 export async function registerContractor(
   input: ContractorSignupInput,
   password: string,
+  referrerId: number | null = null,
 ): Promise<{ ok: true; contractorId: number } | { ok: false; error: string }> {
   const passwordHash = await hashPassword(password)
   try {
     return await withTransaction(async (conn) => {
       const result = await execute(
-        `INSERT INTO contractors (name, mobile, area, city, joining_date, verification_status, account_status)
-         VALUES (?, ?, ?, ?, UTC_DATE(), 'pending', 'pending_approval')`,
-        [input.name, input.mobile, input.area, input.city],
+        `INSERT INTO contractors (name, mobile, area, city, joining_date, verification_status, account_status, referred_by_contractor_id)
+         VALUES (?, ?, ?, ?, UTC_DATE(), 'pending', 'pending_approval', ?)`,
+        [input.name, input.mobile, input.area, input.city, referrerId],
         conn,
       )
       const contractorId = result.insertId
@@ -328,8 +330,10 @@ export async function changeContractorStatus(admin: AdminSession, contractorId: 
       },
       conn,
     )
-    return { ok: true as const }
+    const referralPushIds = action === 'approve' ? await awardReferralOnApproval(conn, contractorId) : []
+    return { ok: true as const, referralPushIds }
   })
+  if (outcome.ok) pushReferralNotifications(outcome.referralPushIds)
   if (outcome.ok && rule.revoke) await revokeAllSessions('contractor', contractorId)
   return outcome
 }

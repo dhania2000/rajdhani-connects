@@ -6,7 +6,7 @@ import { contractorSignupAction, type FormState } from '@/app/contractor/actions
 import { AuthField, AuthError, AuthSubmit } from './auth-fields'
 import { SignupPhotoPicker } from './signup-photo-picker'
 
-export function SignupForm() {
+export function SignupForm({ referralCode = '' }: { referralCode?: string }) {
   const photoRef = useRef<Blob | null>(null)
   const [state, formAction, pending] = useActionState<FormState, FormData>((prev, fd) => {
     if (photoRef.current) fd.set('photo', photoRef.current, 'photo.jpg')
@@ -22,6 +22,15 @@ export function SignupForm() {
         <AuthField id="city" label="City" autoComplete="address-level2" autoCapitalize="words" required={false} maxLength={80} />
         <AuthField id="area" label="Area" autoCapitalize="words" required={false} maxLength={120} />
       </div>
+      <AuthField
+        id="referralCode"
+        label="Referral code"
+        required={false}
+        maxLength={30}
+        autoCapitalize="characters"
+        defaultValue={referralCode}
+        placeholder="e.g. RTS-C-00012 or mobile number"
+      />
       <AuthField id="password" label="Create password" type="password" autoComplete="new-password" />
       <AuthField id="confirm" label="Confirm password" type="password" autoComplete="new-password" />
       <p className="text-xs text-muted-foreground">

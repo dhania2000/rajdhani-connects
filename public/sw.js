@@ -3,6 +3,20 @@
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 
+// Samsung Internet (and older Chromium browsers) only offer "Install app" when the service
+// worker handles page loads. Pages still always come straight from the network.
+self.addEventListener('fetch', (event) => {
+  if (event.request.mode !== 'navigate') return
+  event.respondWith(
+    fetch(event.request).catch(
+      () =>
+        new Response('<!doctype html><meta name="viewport" content="width=device-width"><p style="font-family:sans-serif;padding:24px">You are offline. Check your internet connection and try again.</p>', {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        }),
+    ),
+  )
+})
+
 // Shows app notifications on the phone's notification shade, even when the app is closed.
 self.addEventListener('push', (event) => {
   let data = {}
