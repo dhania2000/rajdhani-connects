@@ -19,6 +19,7 @@ export function ActionForm({
   submitLabel,
   submitVariant = 'default',
   inline = false,
+  onSuccess,
 }: {
   action: Action
   children?: ReactNode
@@ -26,6 +27,8 @@ export function ActionForm({
   submitLabel?: string
   submitVariant?: 'default' | 'outline' | 'destructive' | 'secondary' | 'ghost'
   inline?: boolean
+  /** Runs after the action succeeds (e.g. to close the dialog holding the form). */
+  onSuccess?: () => void
 }) {
   const safeAction = useMemo(() => withSafeAction(action), [action])
   const [state, formAction] = useActionState<AdminActionState, FormData>(safeAction, {})
@@ -34,9 +37,15 @@ export function ActionForm({
   const [confirmOpen, setConfirmOpen] = useState(false)
   const needsConfirm = submitVariant === 'destructive'
 
+  const onSuccessRef = useRef(onSuccess)
+  onSuccessRef.current = onSuccess
+
   useEffect(() => {
     if (state.error) toast.error(state.error)
-    else if (state.message) toast.success(state.message)
+    else if (state.message) {
+      toast.success(state.message)
+      onSuccessRef.current?.()
+    }
   }, [state])
 
   return (

@@ -11,6 +11,7 @@ import type { CartRequest } from '@/lib/types'
 import { useContractor } from '@/components/contractor/contractor-store'
 import { EmptyState } from '@/components/contractor/shared/empty-state'
 import { SectionTitle } from '@/components/contractor/shared/section-title'
+import { QuantityInput } from '@/components/shared/quantity-input'
 import { useCart } from './cart-store'
 
 const STATUS_LABEL: Record<CartRequest['status'], { className: string; text: string }> = {
@@ -95,13 +96,10 @@ export function CartView({ requests }: { requests: CartRequest[] }) {
                       <button type="button" onClick={() => setQuantity(i.productId, i.quantity - 1)} className="flex size-8 items-center justify-center" aria-label="Decrease quantity">
                         <Minus className="size-3.5" />
                       </button>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
+                      <QuantityInput
                         value={i.quantity}
-                        onChange={(e) => setQuantity(i.productId, Math.max(0, Math.floor(Number(e.target.value) || 0)))}
-                        className="w-10 bg-transparent text-center text-[13px] font-bold tabular-nums outline-none"
+                        onChange={(q) => setQuantity(i.productId, q)}
+                        className="w-12 bg-transparent text-center text-base font-bold outline-none"
                         aria-label="Quantity"
                       />
                       <button type="button" onClick={() => setQuantity(i.productId, i.quantity + 1)} className="flex size-8 items-center justify-center" aria-label="Increase quantity">

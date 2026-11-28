@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { Inter, Noto_Sans_Devanagari } from 'next/font/google'
 import { getLogoUrl, logoVersion } from '@/lib/server/branding'
 import { AppUpdateChecker } from '@/components/app-update-checker'
+import { TranslatorLoader } from '@/components/shared/translator-loader'
 import './globals.css'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
@@ -49,6 +50,7 @@ export default function RootLayout({
       <body className="antialiased">
         {children}
         <AppUpdateChecker />
+        <TranslatorLoader />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

@@ -149,7 +149,7 @@ export function ContractorPhotosDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !uploading && onOpenChange(o)}>
-      <DialogContent className="flex max-h-[92vh] flex-col overflow-hidden sm:max-w-2xl">
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Upload Photos</DialogTitle>
           <DialogDescription>

@@ -28,7 +28,7 @@ export function FormDialog({
         {variant === 'create' ? <Plus aria-hidden="true" /> : <Pencil aria-hidden="true" />}
         {triggerLabel}
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
