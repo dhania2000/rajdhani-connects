@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { BellRing, Send } from 'lucide-react'
+import { BellRing, ChevronDown, Send, Smartphone } from 'lucide-react'
 import { sendTestPushAction } from '@/app/contractor/push-actions'
 import { pushSupported, subscribeDevice } from '@/components/contractor/layout/push-notification-prompt'
 import { cn } from '@/lib/utils'
@@ -12,6 +12,14 @@ function isIosBrowserTab() {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent)
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone
   return ios && !standalone
+}
+
+function isAndroid() {
+  return /android/i.test(navigator.userAgent)
+}
+
+function isSamsung() {
+  return /samsung|SM-[A-Z0-9]/i.test(navigator.userAgent)
 }
 
 function readStatus(): Status {
@@ -26,7 +34,7 @@ const statusText: Record<Status, string> = {
   unsupported: 'This browser cannot show phone notifications. Open the app in Chrome.',
   'ios-install': 'On iPhone, add this app to your Home Screen first, then open it from there and turn this on.',
   off: 'Get a popup on your phone for rewards, offers and sale updates, even when the app is closed.',
-  on: 'On. New updates will pop up on this phone, even when the app is closed.',
+  on: 'On. New updates reach this phone, even when the app is closed.',
   blocked: 'Blocked. Open your browser settings, find this site under Notifications and choose Allow.',
 }
 
@@ -34,6 +42,9 @@ export function PhoneNotificationsCard() {
   const [status, setStatus] = useState<Status>('loading')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const [android, setAndroid] = useState(false)
+  const [samsung, setSamsung] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
   const toast = {
     success: (text: string) => setMessage({ ok: true, text }),
     error: (text: string) => setMessage({ ok: false, text }),
@@ -42,6 +53,8 @@ export function PhoneNotificationsCard() {
   useEffect(() => {
     const current = readStatus()
     setStatus(current)
+    setAndroid(isAndroid())
+    setSamsung(isSamsung())
     if (current === 'on') subscribeDevice().catch(() => {})
   }, [])
 
@@ -77,7 +90,8 @@ export function PhoneNotificationsCard() {
       }
 
       if (result.delivered > 0) {
-        toast.success('Test sent. It should pop up on your phone in a few seconds.')
+        toast.success('Test sent. It should arrive in a few seconds. If it only shows in the notification bar and does not pop up on screen, follow the steps below once.')
+        if (isAndroid()) setGuideOpen(true)
       } else if (!registered) {
         toast.error('Could not register this phone with the server. Check your internet and try again.')
       } else if (result.reason === 'network') {
@@ -158,6 +172,67 @@ export function PhoneNotificationsCard() {
           <Send className="size-4 text-brand" aria-hidden="true" />
           {busy ? 'Sending...' : 'Send test notification'}
         </button>
+      )}
+
+      {on && android && (
+        <div className="mt-3 rounded-lg border border-border">
+          <button
+            type="button"
+            onClick={() => setGuideOpen((o) => !o)}
+            aria-expanded={guideOpen}
+            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] font-semibold text-ink"
+          >
+            <Smartphone className="size-4 shrink-0 text-brand" aria-hidden="true" />
+            <span className="flex-1">Notifications not popping up on screen?</span>
+            <ChevronDown className={cn('size-4 shrink-0 text-ink-muted transition-transform', guideOpen && 'rotate-180')} aria-hidden="true" />
+          </button>
+          {guideOpen && (
+            <div className="border-t border-border px-3 pt-2.5 pb-3 text-[12px] leading-relaxed text-ink">
+              <p className="text-ink-muted">
+                Android decides whether app notifications pop up on top of the screen (like WhatsApp) or go quietly to the notification bar. Switch
+                it on once for this app:
+              </p>
+              <p className="mt-2.5 font-semibold">Quick way (any Android phone)</p>
+              <ol className="mt-1 list-decimal space-y-1 pl-5">
+                <li>Tap &quot;Send test notification&quot; above.</li>
+                <li>Swipe down to open the notification bar.</li>
+                <li>Press and hold the Rajdhani notification, then tap the settings (gear) icon.</li>
+                <li>
+                  Choose <strong>Alert</strong> / <strong>Default</strong> (not Silent) and turn on <strong>Pop on screen</strong> (Samsung:{' '}
+                  <strong>Show as pop-up</strong>).
+                </li>
+              </ol>
+              {samsung ? (
+                <>
+                  <p className="mt-2.5 font-semibold">Samsung settings</p>
+                  <ol className="mt-1 list-decimal space-y-1 pl-5">
+                    <li>
+                      Settings → Notifications → <strong>Notification pop-up style</strong> → choose <strong>Brief</strong> (WhatsApp-style) and make
+                      sure this app (or Chrome) is not excluded.
+                    </li>
+                    <li>
+                      Settings → Apps → <strong>Rajdhani</strong> (or <strong>Chrome</strong> if you use it in Chrome) → Notifications → Notification
+                      categories → this website → <strong>Alert</strong> + <strong>Show as pop-up</strong>.
+                    </li>
+                  </ol>
+                </>
+              ) : (
+                <>
+                  <p className="mt-2.5 font-semibold">From phone settings</p>
+                  <ol className="mt-1 list-decimal space-y-1 pl-5">
+                    <li>
+                      Settings → Apps → <strong>Rajdhani</strong> (or <strong>Chrome</strong> if you use it in Chrome) → Notifications.
+                    </li>
+                    <li>
+                      Open the category for this website → set it to <strong>Default / Alerting</strong> and turn on <strong>Pop on screen</strong>.
+                    </li>
+                  </ol>
+                </>
+              )}
+              <p className="mt-2.5 text-ink-muted">Then send a test again: it should pop up at the top of the screen.</p>
+            </div>
+          )}
+        </div>
       )}
     </section>
   )

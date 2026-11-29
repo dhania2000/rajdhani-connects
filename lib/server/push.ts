@@ -194,7 +194,8 @@ export async function sendTestPush(contractorId: number): Promise<TestPushResult
     title: 'Rajdhani Connects',
     body: 'Phone notifications are working. You will get rewards and offer updates here.',
     url: '/contractor/notifications',
-    tag: 'test-notification',
+    // Unique tag so every test alerts again instead of silently replacing the previous one.
+    tag: `test-notification-${Date.now()}`,
   })
   const options = {
     vapidDetails: {

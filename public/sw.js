@@ -26,14 +26,21 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' }
   }
   const title = data.title || 'Rajdhani Connects'
+  // Every notification gets its own tag and always alerts (sound / vibration), so a new message is
+  // never added silently. Whether Android also shows it as a pop-up on top of the screen (like
+  // WhatsApp) is the phone's "Pop on screen" setting for this app; the Profile page explains it.
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '',
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      tag: data.tag,
-      renotify: Boolean(data.tag),
-      vibrate: [120, 60, 120],
+      // The app logo (follows the logo uploaded in App Content Control).
+      icon: '/brand-icon/192',
+      // Small white status-bar icon; Android tints it (a full-colour picture shows as a grey square).
+      badge: '/icons/badge-96.png',
+      tag: data.tag || `rc-${Date.now()}`,
+      renotify: true,
+      silent: false,
+      vibrate: [200, 100, 200],
+      timestamp: Date.now(),
       data: { url: data.url || '/contractor/notifications' },
     }),
   )
