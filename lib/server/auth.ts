@@ -12,7 +12,12 @@ export const SESSION_COOKIE: Record<AccountType, string> = {
   contractor: 'rts_contractor_session',
 }
 
-const SESSION_HOURS: Record<AccountType, number> = { admin: 12, contractor: 24 * 30 }
+/**
+ * Sessions stay signed in until the user logs out. Every visit pushes the expiry forward again
+ * (see touchSession and proxy.ts), so only a full year without opening the app signs them out.
+ */
+export const SESSION_DAYS = 365
+const SESSION_HOURS: Record<AccountType, number> = { admin: SESSION_DAYS * 24, contractor: SESSION_DAYS * 24 }
 const MAX_FAILED_ATTEMPTS = 5
 const LOCK_MINUTES = 15
 const IP_WINDOW_MINUTES = 15
@@ -104,17 +109,35 @@ async function readSessionToken(type: AccountType) {
   return token ? sha256(token) : null
 }
 
+/** Sliding expiry: at most once a day, move a used session's expiry a full SESSION_DAYS ahead. */
+async function touchSession(sessionId: number, stale: number | boolean) {
+  if (!stale) return
+  try {
+    await execute('UPDATE sessions SET expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? DAY) WHERE id = ?', [
+      SESSION_DAYS,
+      sessionId,
+    ])
+  } catch (error) {
+    console.error('Session refresh failed', error)
+  }
+}
+
+// A session is "stale" (worth refreshing) once a day of its lifetime has passed.
+const STALE_SQL = `(s.expires_at < DATE_ADD(UTC_TIMESTAMP(), INTERVAL ${SESSION_DAYS - 1} DAY)) AS stale`
+
 export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   const tokenHash = await readSessionToken('admin')
   if (!tokenHash) return null
-  const row = await queryOne<{ sid: number; id: number; name: string; email: string; role: AdminSession['role'] }>(
-    `SELECT s.id AS sid, a.id, a.name, a.email, a.role
+  const row = await queryOne<{ sid: number; id: number; name: string; email: string; role: AdminSession['role']; stale: number }>(
+    `SELECT s.id AS sid, a.id, a.name, a.email, a.role, ${STALE_SQL}
      FROM sessions s JOIN admins a ON a.id = s.admin_id
      WHERE s.token_hash = ? AND s.account_type = 'admin' AND s.revoked_at IS NULL
        AND s.expires_at > UTC_TIMESTAMP() AND a.status = 'active'`,
     [tokenHash],
   )
-  return row ? { sessionId: row.sid, adminId: row.id, name: row.name, email: row.email, role: row.role } : null
+  if (!row) return null
+  await touchSession(row.sid, row.stale)
+  return { sessionId: row.sid, adminId: row.id, name: row.name, email: row.email, role: row.role }
 })
 
 export const getContractorSession = cache(async (): Promise<ContractorSession | null> => {
@@ -127,8 +150,9 @@ export const getContractorSession = cache(async (): Promise<ContractorSession | 
     username: string
     must_change_password: number
     account_status: string
+    stale: number
   }>(
-    `SELECT s.id AS sid, c.id, c.name, cc.username, cc.must_change_password, c.account_status
+    `SELECT s.id AS sid, c.id, c.name, cc.username, cc.must_change_password, c.account_status, ${STALE_SQL}
      FROM sessions s
      JOIN contractors c ON c.id = s.contractor_id
      JOIN contractor_credentials cc ON cc.contractor_id = c.id
@@ -136,6 +160,7 @@ export const getContractorSession = cache(async (): Promise<ContractorSession | 
        AND s.expires_at > UTC_TIMESTAMP() AND c.account_status IN ('active', 'pending_approval')`,
     [tokenHash],
   )
+  if (row) await touchSession(row.sid, row.stale)
   return row
     ? {
         sessionId: row.sid,
