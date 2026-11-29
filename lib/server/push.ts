@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
-import { after } from 'next/server'
 import * as webpushNamespace from 'web-push'
-import { execute, query, queryOne } from './db'
+import { execute, query, queryOne, runAfterCommit } from './db'
 
 // web-push is CommonJS: depending on the bundler its API is on the namespace or on `default`.
 const webpush = ((webpushNamespace as unknown as { default?: typeof webpushNamespace }).default ??
@@ -254,14 +253,14 @@ export async function sendTestPush(contractorId: number, endpoint?: string): Pro
 }
 
 /**
- * Queues phone delivery for a notification. Callers usually run inside a DB transaction, so
- * delivery waits until the response is sent, by which point the rows are committed.
+ * Sends the phone push for a saved notification. Inside a DB transaction it is sent right after the
+ * commit, before the transaction call returns; outside one it is sent straight away. Either way it
+ * finishes while the request is still running: the old after()-the-response approach never ran on
+ * hosts that pause the app once the response is sent (Hostinger), so pushes were silently lost.
+ * Returns a promise callers outside a transaction can await.
  */
-export function queuePushNotification(notificationId: number) {
-  const run = () => deliverPushNotification(notificationId).catch((error) => console.error('Push queue failed', error))
-  try {
-    after(run)
-  } catch {
-    setTimeout(run, 1500)
-  }
+export function queuePushNotification(notificationId: number): Promise<void> {
+  const run = () => deliverPushNotification(notificationId).catch((error) => console.error('Push delivery failed', notificationId, error))
+  if (runAfterCommit(run)) return Promise.resolve()
+  return run()
 }
