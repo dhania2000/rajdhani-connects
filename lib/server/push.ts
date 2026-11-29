@@ -38,7 +38,18 @@ const globalForPush = globalThis as unknown as {
 
 function ensurePushTables() {
   globalForPush.rtsPushTables ??= (async () => {
-    for (const ddl of PUSH_TABLES_DDL) await execute(ddl)
+    for (const ddl of PUSH_TABLES_DDL) {
+      try {
+        await execute(ddl)
+      } catch (error) {
+        // Some hosted databases refuse the foreign key (e.g. a different engine or column type on
+        // contractors). The table works without it, so retry once without the constraint.
+        if (!ddl.includes('CONSTRAINT')) throw error
+        console.error('Push table with foreign key failed, retrying without it', (error as Error).message)
+        // The CONSTRAINT clause is the last line before ") ENGINE=", so drop that whole line.
+        await execute(ddl.replace(/,\s*CONSTRAINT [^\n]*/, ''))
+      }
+    }
   })().catch((error) => {
     globalForPush.rtsPushTables = undefined
     throw error

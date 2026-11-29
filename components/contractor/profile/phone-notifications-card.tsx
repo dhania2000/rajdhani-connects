@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { BellRing, ChevronDown, Send, Smartphone } from 'lucide-react'
 import { sendTestPushAction } from '@/app/contractor/push-actions'
-import { pushSupported, subscribeDevice } from '@/components/contractor/layout/push-notification-prompt'
+import { pushSupported, subscribeDevice, type SubscribeResult } from '@/components/contractor/layout/push-notification-prompt'
 import { cn } from '@/lib/utils'
 
 type Status = 'loading' | 'unsupported' | 'ios-install' | 'off' | 'on' | 'blocked'
@@ -38,6 +38,16 @@ const statusText: Record<Status, string> = {
   blocked: 'Blocked. Open your browser settings, find this site under Notifications and choose Allow.',
 }
 
+/** Plain explanation of which registration step failed, with the technical reason for support. */
+function registerError(reg: Exclude<SubscribeResult, { ok: true }>) {
+  const what = {
+    'server-key': 'The server could not prepare notifications for this phone.',
+    phone: 'This phone/browser refused to register for notifications. Make sure Chrome is up to date and notifications are allowed for this site.',
+    save: 'The server could not save this phone.',
+  }[reg.step]
+  return `${what} Please send this message to the admin. (${reg.step}: ${reg.error})`
+}
+
 export function PhoneNotificationsCard() {
   const [status, setStatus] = useState<Status>('loading')
   const [busy, setBusy] = useState(false)
@@ -63,10 +73,10 @@ export function PhoneNotificationsCard() {
     try {
       const permission = await Notification.requestPermission()
       if (permission === 'granted') {
-        const ok = await subscribeDevice()
+        const reg = await subscribeDevice()
         setStatus('on')
-        if (ok) toast.success('Phone notifications turned on')
-        else toast.error('Could not register this phone. Please try again.')
+        if (reg.ok) toast.success('Phone notifications turned on')
+        else toast.error(registerError(reg))
       } else {
         setStatus(permission === 'denied' ? 'blocked' : 'off')
       }
@@ -84,7 +94,7 @@ export function PhoneNotificationsCard() {
       let registered = await subscribeDevice()
       let result = await sendTestPushAction()
 
-      if (result.delivered === 0 && (result.reason === 'rejected' || result.reason === 'no-device')) {
+      if (result.delivered === 0 && registered.ok && (result.reason === 'rejected' || result.reason === 'no-device')) {
         registered = await subscribeDevice(true)
         result = await sendTestPushAction()
       }
@@ -92,8 +102,8 @@ export function PhoneNotificationsCard() {
       if (result.delivered > 0) {
         toast.success('Test sent. It should arrive in a few seconds. If it only shows in the notification bar and does not pop up on screen, follow the steps below once.')
         if (isAndroid()) setGuideOpen(true)
-      } else if (!registered) {
-        toast.error('Could not register this phone with the server. Check your internet and try again.')
+      } else if (!registered.ok) {
+        toast.error(registerError(registered))
       } else if (result.reason === 'network') {
         toast.error(`The server could not reach the notification service. Please try again later. (${result.detail ?? 'no response'})`)
       } else {

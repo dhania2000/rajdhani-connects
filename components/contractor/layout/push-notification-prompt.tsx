@@ -32,15 +32,38 @@ function snoozed() {
   }
 }
 
+function toBase64Url(buf: ArrayBuffer | null) {
+  if (!buf) return ''
+  let s = ''
+  new Uint8Array(buf).forEach((b) => (s += String.fromCharCode(b)))
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+/** Endpoint + keys; some browsers leave the keys out of toJSON(), so read them with getKey() too. */
+function subscriptionPayload(subscription: PushSubscription) {
+  const json = subscription.toJSON()
+  return {
+    endpoint: subscription.endpoint || json.endpoint,
+    keys: {
+      p256dh: json.keys?.p256dh || toBase64Url(subscription.getKey('p256dh')),
+      auth: json.keys?.auth || toBase64Url(subscription.getKey('auth')),
+    },
+  }
+}
+
+export type SubscribeResult = { ok: true } | { ok: false; step: 'server-key' | 'phone' | 'save'; error: string }
+
 /**
  * Subscribes this device and stores it on the server, so app notifications also reach the phone.
  * `fresh` throws away the browser's current subscription first, for when the push service rejected it.
+ * Returns which step failed and why, so the Profile card can show the real reason.
  */
-export async function subscribeDevice(fresh = false) {
+export async function subscribeDevice(fresh = false): Promise<SubscribeResult> {
   const registration = await navigator.serviceWorker.register('/sw.js')
   await navigator.serviceWorker.ready
-  const publicKey = await getPushPublicKeyAction()
-  if (!publicKey) return false
+  const keyResult = await getPushPublicKeyAction()
+  if ('error' in keyResult) return { ok: false, step: 'server-key', error: keyResult.error }
+  const publicKey = keyResult.key
   let subscription = await registration.pushManager.getSubscription()
   if (subscription && (fresh || !sameKey(subscription.options.applicationServerKey, publicKey))) {
     // Subscribed with an older server key: every push to it would be rejected, so renew it.
@@ -48,13 +71,17 @@ export async function subscribeDevice(fresh = false) {
     subscription = null
   }
   if (!subscription) {
-    subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    })
+    try {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      })
+    } catch (error) {
+      return { ok: false, step: 'phone', error: (error as Error)?.message || String(error) }
+    }
   }
-  const result = await savePushSubscriptionAction(subscription.toJSON())
-  return result.ok
+  const result = await savePushSubscriptionAction(subscriptionPayload(subscription))
+  return result.ok ? { ok: true } : { ok: false, step: 'save', error: result.error ?? 'unknown' }
 }
 
 export function PushNotificationPrompt() {
