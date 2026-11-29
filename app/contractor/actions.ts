@@ -6,9 +6,14 @@ import { z } from 'zod'
 import {
   changeContractorPassword,
   destroySession,
+  ipIsThrottled,
   loginContractor,
   requireContractor,
+  startContractorSession,
 } from '@/lib/server/auth'
+import { contractorSignupSchema, registerContractor, requestContractorPasswordReset } from '@/lib/server/contractors'
+import { resolveReferrer } from '@/lib/server/referrals'
+import { isActiveAdmin } from '@/lib/server/admins'
 import { isDbConfigured } from '@/lib/server/db'
 import { passwordPolicyError } from '@/lib/server/passwords'
 import {
@@ -27,6 +32,10 @@ export interface FormState {
   error?: string
 }
 
+export interface ForgotPasswordState extends FormState {
+  sent?: boolean
+}
+
 export async function contractorLoginAction(_prev: FormState, formData: FormData): Promise<FormState> {
   if (!isDbConfigured()) return { error: 'The rewards server is not configured yet. Please contact the store.' }
   const identifier = String(formData.get('identifier') ?? '')
@@ -34,7 +43,58 @@ export async function contractorLoginAction(_prev: FormState, formData: FormData
   if (!identifier.trim() || !password) return { error: 'Enter your username or mobile number and password.' }
   const result = await loginContractor(identifier, password)
   if (!result.ok) return { error: result.error }
-  redirect(result.mustChangePassword ? '/contractor/change-password' : '/contractor')
+  redirect(
+    result.mustChangePassword
+      ? '/contractor/change-password'
+      : result.pendingApproval
+        ? '/contractor/pending'
+        : '/contractor',
+  )
+}
+
+export async function contractorSignupAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (!isDbConfigured()) return { error: 'The rewards server is not configured yet. Please contact the store.' }
+  if (await ipIsThrottled()) return { error: 'Too many attempts. Please wait a few minutes and try again.' }
+  const parsed = contractorSignupSchema.safeParse({
+    name: formData.get('name') ?? '',
+    mobile: formData.get('mobile') ?? '',
+    city: formData.get('city') ?? undefined,
+    area: formData.get('area') ?? undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Check your details and try again.' }
+  const password = String(formData.get('password') ?? '')
+  const confirm = String(formData.get('confirm') ?? '')
+  const policy = passwordPolicyError(password)
+  if (policy) return { error: policy }
+  if (password !== confirm) return { error: 'Passwords do not match.' }
+
+  const referralCode = String(formData.get('referralCode') ?? '').trim().slice(0, 30)
+  const referrer = referralCode ? await resolveReferrer(referralCode) : null
+  if (referralCode && !referrer) return { error: 'Referral code not found. Check the code or leave it empty.' }
+  if (referrer && referralCode.replace(/\D/g, '') === parsed.data.mobile) return { error: 'You cannot refer yourself.' }
+
+  const addedByRaw = Number(formData.get('addedByAdminId'))
+  const addedBy = Number.isInteger(addedByRaw) && addedByRaw > 0 ? addedByRaw : null
+  if (formData.has('addedByAdminId') && (!addedBy || !(await isActiveAdmin(addedBy)))) return { error: 'Choose who added you from the Added By list.' }
+
+  const photo = formData.get('photo')
+  const upload = isUploadedFile(photo) ? await saveImageUpload(photo, null) : null
+  if (upload && !upload.ok) return { error: upload.error }
+
+  const result = await registerContractor(parsed.data, password, referrer?.id ?? null, addedBy)
+  if (!result.ok) return { error: result.error }
+  if (upload?.ok) await setContractorPhoto({ type: 'contractor', id: result.contractorId }, result.contractorId, upload.url)
+  await startContractorSession(result.contractorId)
+  redirect('/contractor/pending')
+}
+
+export async function forgotPasswordAction(_prev: ForgotPasswordState, formData: FormData): Promise<ForgotPasswordState> {
+  if (!isDbConfigured()) return { error: 'The rewards server is not configured yet. Please contact the store.' }
+  const mobileNumber = String(formData.get('mobile') ?? '').replace(/\D/g, '')
+  if (!/^[6-9]\d{9}$/.test(mobileNumber)) return { error: 'Enter your 10-digit registered mobile number.' }
+  if (await ipIsThrottled()) return { error: 'Too many attempts. Please wait a few minutes and try again.' }
+  await requestContractorPasswordReset(mobileNumber)
+  return { sent: true }
 }
 
 export async function contractorLogoutAction() {
@@ -55,13 +115,17 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
   redirect('/contractor')
 }
 
-const claimSchema = z.object({ giftId: z.string().min(1).max(40), idempotencyKey: z.string().uuid() })
+const claimSchema = z.object({
+  giftId: z.string().min(1).max(40),
+  idempotencyKey: z.string().uuid(),
+  cashAmount: z.number().int().positive().max(10_000_000).optional(),
+})
 
-export async function claimGiftAction(giftId: string, idempotencyKey: string): Promise<ClaimResult> {
+export async function claimGiftAction(giftId: string, idempotencyKey: string, cashAmount?: number): Promise<ClaimResult> {
   const session = await requireContractor()
-  const parsed = claimSchema.safeParse({ giftId, idempotencyKey })
+  const parsed = claimSchema.safeParse({ giftId, idempotencyKey, cashAmount })
   if (!parsed.success) return { ok: false, reason: 'Invalid request.' }
-  const result = await claimGift(session.contractorId, parsed.data.giftId, parsed.data.idempotencyKey)
+  const result = await claimGift(session.contractorId, parsed.data.giftId, parsed.data.idempotencyKey, parsed.data.cashAmount)
   if (result.ok) revalidatePath('/contractor', 'layout')
   return result
 }

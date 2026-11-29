@@ -3,7 +3,7 @@
 @import 'shadcn/tailwind.css';
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
 
   --color-navy: var(--navy);
   --color-navy-2: var(--navy-2);
@@ -21,6 +21,24 @@
   --color-gold: var(--gold);
   --color-gold-strong: var(--gold-strong);
   --color-navy-active: var(--navy-active);
+
+  --color-lux-canvas: #faf8f5;
+  --color-lux-card: #ffffff;
+  --color-lux-ink: #18181b;
+  --color-lux-muted: #66666e;
+  --color-lux-line: #ece7df;
+  --color-lux-gold: #a8790a;
+  --color-lux-gold-bright: #c59b27;
+  --color-lux-gold-soft: #f7efd9;
+  --color-lux-violet: #5b3df5;
+  --color-lux-violet-strong: #4a2ee0;
+  --color-lux-violet-soft: #eeebfe;
+  --color-lux-green: #15803d;
+  --color-lux-green-soft: #e5f5ea;
+  --color-lux-amber: #b45309;
+  --color-lux-amber-soft: #fdf1dc;
+  --color-lux-rose: #be123c;
+  --color-lux-rose-soft: #fde7ec;
 
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -49,42 +67,161 @@
 
 :root {
   color-scheme: light;
-  --navy: #141b3d;
-  --navy-2: #20294f;
-  --brand: #4934cc;
-  --brand-strong: #4934cc;
-  --lavender: #f0e6ff;
-  --app-bg: #f5f6fa;
-  --ink: #18213f;
-  --ink-muted: #727c94;
-  --success: #15966a;
-  --warn: #d58a25;
-  --info: #1976f3;
-  --danger: #d94c4c;
-  --gold-soft: #f6efe0;
-  --gold: #c8ad72;
-  --gold-strong: #8a6f33;
-  --navy-active: #303b68;
+  /* Rajdhani premium palette: Midnight Navy, Royal Purple, Soft Ivory, Champagne Gold, Slate, Success Green */
+  --navy: #182343;
+  --navy-2: #232f58;
+  --brand: #5138d9;
+  --brand-strong: #4329c4;
+  --lavender: #efebfd;
+  --app-bg: #faf9f6;
+  --ink: #182343;
+  /* Slate #7B849B deepened slightly so small text keeps 4.5:1 contrast on ivory */
+  --ink-muted: #646d86;
+  --success: #149b70;
+  --warn: #c98a1f;
+  --info: #2f6fe0;
+  --danger: #d14343;
+  --gold-soft: #f8f0de;
+  --gold: #d6a64f;
+  --gold-strong: #8a6420;
+  --navy-active: #2d3a68;
 
-  --background: #f5f6fa;
-  --foreground: #18213f;
+  --background: #faf9f6;
+  --foreground: #182343;
   --card: #ffffff;
-  --card-foreground: #18213f;
+  --card-foreground: #182343;
   --popover: #ffffff;
-  --popover-foreground: #18213f;
-  --primary: #4934cc;
+  --popover-foreground: #182343;
+  --primary: #5138d9;
   --primary-foreground: #ffffff;
-  --secondary: #f0e6ff;
-  --secondary-foreground: #4934cc;
-  --muted: #eef0f6;
-  --muted-foreground: #727c94;
-  --accent: #f1effc;
-  --accent-foreground: #4934cc;
-  --destructive: #d94c4c;
-  --border: #e7eaf1;
-  --input: #e7eaf1;
-  --ring: #4934cc;
-  --radius: 0.625rem;
+  --secondary: #efebfd;
+  --secondary-foreground: #4329c4;
+  --muted: #f1efea;
+  --muted-foreground: #646d86;
+  --accent: #f3f0fd;
+  --accent-foreground: #4329c4;
+  --destructive: #d14343;
+  --border: #ebe8e1;
+  --input: #e3e0d8;
+  --ring: #5138d9;
+  --radius: 0.875rem;
+}
+
+/* Admin console uses the "lux" palette. Scoped via :has() so it also reaches dialogs/sheets portalled to <body>,
+   while the contractor app keeps the default palette. */
+:root:has(.admin-lux) {
+  --navy: #18181b;
+  --navy-2: #27272a;
+  --navy-active: #3f3f46;
+  --brand: #5b3df5;
+  --brand-strong: #4a2ee0;
+  --lavender: #eeebfe;
+  --app-bg: #faf8f5;
+  --ink: #18181b;
+  --ink-muted: #66666e;
+  --gold-soft: #f7efd9;
+  --gold: #c59b27;
+  --gold-strong: #a8790a;
+  --background: #faf8f5;
+  --foreground: #18181b;
+  --card-foreground: #18181b;
+  --popover-foreground: #18181b;
+  --primary: #5b3df5;
+  --secondary: #eeebfe;
+  --secondary-foreground: #4a2ee0;
+  --muted: #f3efe8;
+  --muted-foreground: #66666e;
+  --accent: #f7efd9;
+  --accent-foreground: #18181b;
+  --border: #ece7df;
+  --input: #e4ded3;
+  --ring: #5b3df5;
+  --radius: 1rem;
+}
+
+@utility shadow-soft {
+  box-shadow:
+    0 1px 2px rgba(24, 35, 67, 0.04),
+    0 6px 20px -8px rgba(24, 35, 67, 0.12);
+}
+
+@utility press {
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+@keyframes rc-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rc-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes rc-confetti {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+@keyframes rc-shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@utility animate-fade-up {
+  animation: rc-fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-pop {
+  animation: rc-pop 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: rc-shimmer 2.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
 }
 
 @layer base {
@@ -111,4 +248,24 @@
    so components/shared/ios-status-bar-fix.ts sets --sa-top-fallback there. 0 on Android/desktop. */
 :root {
   --sa-top: max(env(safe-area-inset-top), var(--sa-top-fallback, 0px));
+}
+
+/* Language switcher: hide the page translator's own toolbar, tooltips and highlights. */
+.goog-te-banner-frame,
+iframe.skiptranslate,
+.skiptranslate > iframe,
+#goog-gt-tt,
+.goog-te-balloon-frame,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf,
+.VIpgJd-ZVi9od-l4eHX-hSRGPd {
+  display: none !important;
+}
+body {
+  top: 0 !important;
+}
+.goog-text-highlight,
+font[style] {
+  background: none !important;
+  box-shadow: none !important;
 }

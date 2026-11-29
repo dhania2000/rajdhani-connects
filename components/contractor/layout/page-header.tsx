@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { ChevronLeft } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 
 interface PageHeaderProps {
   title: string
@@ -19,19 +19,19 @@ export function PageHeader({ title, subtitle, backHref = '/contractor', action }
   }
 
   return (
-    <header className="sticky top-0 z-30 bg-gradient-to-b from-navy to-navy-2 pt-[env(safe-area-inset-top)]">
-      <div className="flex h-14 items-center gap-1 px-2">
+    <header className="sticky top-0 z-30 bg-navy pt-[env(safe-area-inset-top)]">
+      <div className="flex h-16 items-center gap-2 px-3">
         <button
           type="button"
           onClick={goBack}
-          className="flex size-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+          className="press flex size-12 shrink-0 items-center justify-center rounded-full bg-white/8 text-white ring-1 ring-white/10 transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           aria-label="Go back"
         >
-          <ChevronLeft className="size-6" />
+          <ArrowLeft className="size-[22px]" strokeWidth={2} />
         </button>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[17px] font-semibold text-white">{title}</h1>
-          {subtitle && <p className="truncate text-xs text-white/70">{subtitle}</p>}
+        <div className="min-w-0 flex-1 pl-1">
+          <h1 className="truncate text-[18px] leading-tight font-bold tracking-tight text-white">{title}</h1>
+          {subtitle && <p className="truncate text-[12px] text-white/65">{subtitle}</p>}
         </div>
         {action}
       </div>

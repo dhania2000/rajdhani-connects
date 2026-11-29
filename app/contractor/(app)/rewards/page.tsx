@@ -14,7 +14,7 @@ export default async function RewardsPage() {
   ])
   return (
     <>
-      <PageHeader title="Earned Rewards" subtitle="1 point = ₹1 reward value" />
+      <PageHeader title="Earned Rewards" />
       <EarnedRewardsView summary={summary} transactions={transactions} />
     </>
   )

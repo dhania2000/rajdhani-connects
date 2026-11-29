@@ -9,6 +9,7 @@ import { CatalogueTab } from '@/components/admin/rewards/catalogue-tab'
 import { CartRequestsTab } from '@/components/admin/rewards/cart-requests-tab'
 import { RedemptionsTab } from '@/components/admin/rewards/redemptions-tab'
 import { OffersTab } from '@/components/admin/rewards/offers-tab'
+import { ReferralsTab } from '@/components/admin/rewards/referrals-tab'
 import { AppContentTab } from '@/components/admin/rewards/app-content-tab'
 import { NotificationsTab } from '@/components/admin/rewards/notifications-tab'
 import { ReportsTab } from '@/components/admin/rewards/reports-tab'
@@ -39,6 +40,7 @@ export default async function RewardsSectionPage({
       {section.slug === 'cart-requests' && <CartRequestsTab status={sp.status} />}
       {section.slug === 'gifts' && <GiftsTab />}
       {section.slug === 'redemptions' && <RedemptionsTab status={sp.status} />}
+      {section.slug === 'referrals' && <ReferralsTab />}
       {section.slug === 'offers' && <OffersTab />}
       {section.slug === 'app-content' && <AppContentTab section="content" />}
       {section.slug === 'notifications' && <NotificationsTab />}

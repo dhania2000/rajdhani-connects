@@ -12,6 +12,7 @@ import {
   Settings2,
   ShoppingCart,
   Smartphone,
+  UserPlus,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -34,6 +35,7 @@ export const REWARD_SECTIONS: RewardSection[] = [
   { slug: 'cart-requests', label: 'Cart Requests', legacyTab: 'cart-requests', icon: ShoppingCart, description: 'Products contractors added to their cart and sent to the store.' },
   { slug: 'gifts', label: 'Gift Catalogue', legacyTab: 'gifts', icon: Gift, description: 'Gifts contractors can claim with their points and tokens.' },
   { slug: 'redemptions', label: 'Redemption Requests', legacyTab: 'redemptions', icon: PackageCheck, description: 'Process gift claims from request through to handover.' },
+  { slug: 'referrals', label: 'Referrals', legacyTab: 'referrals', icon: UserPlus, description: 'Set how many points contractors get for referring others, and see who referred whom.' },
   { slug: 'offers', label: 'Offers & Schemes', legacyTab: 'offers', icon: Megaphone, description: 'Time-bound promotions and reward schemes for contractors.' },
   { slug: 'app-content', label: 'App Content Control', legacyTab: 'content', icon: Smartphone, description: 'Banners, announcements, and content shown in the contractor app.' },
   { slug: 'notifications', label: 'Notifications', legacyTab: 'notifications', icon: Bell, description: 'Send broadcasts and review notifications delivered to contractors.' },

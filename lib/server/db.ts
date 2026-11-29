@@ -82,6 +82,13 @@ async function runMigrations() {
   if (productPoints.length === 0) {
     await getPool().query('ALTER TABLE products ADD COLUMN reward_points BIGINT UNSIGNED NULL AFTER scheme_label')
   }
+  // Set when a contractor asks for a password reset from the login screen; cleared when the admin resets it.
+  const [resetRequested] = await getPool().query<RowDataPacket[]>(
+    "SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'contractor_credentials' AND column_name = 'reset_requested_at'",
+  )
+  if (resetRequested.length === 0) {
+    await getPool().query('ALTER TABLE contractor_credentials ADD COLUMN reset_requested_at DATETIME NULL')
+  }
   // Visualizer: flat texture image and real tile size for catalogue products.
   for (const [column, ddl] of [
     ['texture_url', 'ALTER TABLE products ADD COLUMN texture_url VARCHAR(500) NULL AFTER image_url'],
@@ -93,6 +100,15 @@ async function runMigrations() {
       [column],
     )
     if (has.length === 0) await getPool().query(ddl)
+  }
+  // Referrals: which contractor invited this one.
+  const [hasReferrer] = await getPool().query<RowDataPacket[]>(
+    "SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'contractors' AND column_name = 'referred_by_contractor_id'",
+  )
+  if (hasReferrer.length === 0) {
+    await getPool().query(
+      'ALTER TABLE contractors ADD COLUMN referred_by_contractor_id BIGINT UNSIGNED NULL, ADD INDEX idx_contractors_referred_by (referred_by_contractor_id)',
+    )
   }
   await getPool().query(ENQUIRIES_DDL)
   await getPool().query(ENQUIRY_ITEMS_DDL)
@@ -109,7 +125,28 @@ async function runMigrations() {
   }
   await getPool().query(SALE_RETURNS_DDL)
   await getPool().query(CONTRACTOR_PHOTOS_DDL)
+  await runAdminOwnershipMigrations()
   await runCatalogueSeeds(getPool())
+}
+
+// Admin profile photos, and which admin a contractor belongs to ("Added By").
+async function runAdminOwnershipMigrations() {
+  const [adminPhoto] = await getPool().query<RowDataPacket[]>(
+    "SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'admins' AND column_name = 'photo_url'",
+  )
+  if (adminPhoto.length === 0) {
+    await getPool().query('ALTER TABLE admins ADD COLUMN photo_url VARCHAR(300) NULL AFTER username')
+  }
+  const [addedBy] = await getPool().query<RowDataPacket[]>(
+    "SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'contractors' AND column_name = 'added_by_admin_id'",
+  )
+  if (addedBy.length === 0) {
+    await getPool().query(
+      'ALTER TABLE contractors ADD COLUMN added_by_admin_id BIGINT UNSIGNED NULL, ADD INDEX idx_contractors_added_by (added_by_admin_id)',
+    )
+    // Contractors an admin created before this column existed belong to that admin.
+    await getPool().query('UPDATE contractors SET added_by_admin_id = created_by_admin_id WHERE created_by_admin_id IS NOT NULL')
+  }
 }
 
 // Kept in sync with database/schema.sql (photos the admin uploads to a contractor's gallery).
