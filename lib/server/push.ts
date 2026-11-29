@@ -194,12 +194,15 @@ export interface TestPushResult {
 const isDeadSubscription = (status?: number) => status === 401 || status === 403 || status === 404 || status === 410
 
 /** Sends a one-off test message to this contractor's own devices and explains any failure. */
-export async function sendTestPush(contractorId: number): Promise<TestPushResult> {
+export async function sendTestPush(contractorId: number, endpoint?: string): Promise<TestPushResult> {
   const keys = await getVapidKeys()
   await ensurePushTables()
+  // With an endpoint, only this phone is tested (otherwise "sent" could mean an old device).
   const subs = await query<{ id: number; endpoint: string; p256dh: string; auth: string }>(
-    'SELECT id, endpoint, p256dh, auth FROM contractor_push_subscriptions WHERE contractor_id = ?',
-    [contractorId],
+    endpoint
+      ? 'SELECT id, endpoint, p256dh, auth FROM contractor_push_subscriptions WHERE contractor_id = ? AND endpoint_hash = ?'
+      : 'SELECT id, endpoint, p256dh, auth FROM contractor_push_subscriptions WHERE contractor_id = ?',
+    endpoint ? [contractorId, hashEndpoint(endpoint)] : [contractorId],
   )
   const payload = JSON.stringify({
     title: 'Rajdhani Connects',

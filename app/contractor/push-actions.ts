@@ -5,10 +5,11 @@ import { z } from 'zod'
 import { requireContractor } from '@/lib/server/auth'
 import { getPushPublicKey, removePushSubscription, savePushSubscription, sendTestPush, type TestPushResult } from '@/lib/server/push'
 
-export async function sendTestPushAction(): Promise<TestPushResult> {
+export async function sendTestPushAction(endpoint?: string): Promise<TestPushResult> {
   const session = await requireContractor()
   try {
-    return await sendTestPush(session.contractorId)
+    const target = typeof endpoint === 'string' && endpoint.startsWith('https://') && endpoint.length <= 2000 ? endpoint : undefined
+    return await sendTestPush(session.contractorId, target)
   } catch (error) {
     console.error('Test push unavailable', error)
     return { delivered: 0, devices: 0, reason: 'error', detail: (error as Error).message?.slice(0, 160) }

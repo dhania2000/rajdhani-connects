@@ -38,6 +38,26 @@ const statusText: Record<Status, string> = {
   blocked: 'Blocked. Open your browser settings, find this site under Notifications and choose Allow.',
 }
 
+/** Resolves with the service worker's report when a push reaches this phone, or null after `ms`. */
+function waitForReceipt(ms: number): Promise<{ status: string; error: string } | null> {
+  return new Promise((resolve) => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type !== 'rc-push-received') return
+      cleanup()
+      resolve({ status: String(e.data.status), error: String(e.data.error ?? '') })
+    }
+    const timer = setTimeout(() => {
+      cleanup()
+      resolve(null)
+    }, ms)
+    const cleanup = () => {
+      clearTimeout(timer)
+      navigator.serviceWorker.removeEventListener('message', onMessage)
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+  })
+}
+
 /** Plain explanation of which registration step failed, with the technical reason for support. */
 function registerError(reg: Exclude<SubscribeResult, { ok: true }>) {
   const what = {
@@ -92,16 +112,31 @@ export function PhoneNotificationsCard() {
     setMessage(null)
     try {
       let registered = await subscribeDevice()
-      let result = await sendTestPushAction()
+      const endpoint = async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.endpoint
+      // Listen before sending: the service worker reports back when the push reaches this phone.
+      const receipt = waitForReceipt(20_000)
+      let result = await sendTestPushAction(await endpoint())
 
       if (result.delivered === 0 && registered.ok && (result.reason === 'rejected' || result.reason === 'no-device')) {
         registered = await subscribeDevice(true)
-        result = await sendTestPushAction()
+        result = await sendTestPushAction(await endpoint())
       }
 
       if (result.delivered > 0) {
-        toast.success('Test sent. It should arrive in a few seconds. If it only shows in the notification bar and does not pop up on screen, follow the steps below once.')
-        if (isAndroid()) setGuideOpen(true)
+        setMessage({ ok: true, text: 'Sent. Waiting for this phone to receive it...' })
+        const got = await receipt
+        if (!got) {
+          toast.error(
+            'The server sent the test, but this phone did not receive it within 20 seconds. Usually the phone is blocking Chrome in the background: turn off Battery saver / Data saver for Chrome (Settings → Apps → Chrome → Battery → Unrestricted, and Mobile data → allow background data), then try again.',
+          )
+        } else if (got.status === 'failed') {
+          toast.error(`This phone received the test but could not show it. (${got.error || 'unknown'})`)
+        } else {
+          toast.success(
+            'This phone received the test and showed it. If you did not see it, it went quietly to the notification bar (or Do Not Disturb is on): follow the steps below once.',
+          )
+          if (isAndroid()) setGuideOpen(true)
+        }
       } else if (!registered.ok) {
         toast.error(registerError(registered))
       } else if (result.reason === 'network') {
