@@ -79,8 +79,8 @@ function toDate(value: string) {
 }
 
 export async function getContractorClaims(contractorId: number): Promise<RewardClaim[]> {
-  const rows = await query<{ claim_code: string; gift_code: string; gift_name: string; required_points: number; status: string; created_at: string }>(
-    `SELECT r.claim_code, g.gift_code, r.gift_name, r.required_points, r.status, r.created_at
+  const rows = await query<{ claim_code: string; gift_code: string; gift_name: string; required_points: number; status: string; created_at: string; delivered_at: string | Date | null }>(
+    `SELECT r.claim_code, g.gift_code, r.gift_name, r.required_points, r.status, r.created_at, r.delivered_at
      FROM redemption_requests r JOIN gift_catalogue g ON g.id = r.gift_id
      WHERE r.contractor_id = ? ORDER BY r.id DESC LIMIT 100`,
     [contractorId],
@@ -91,6 +91,7 @@ export async function getContractorClaims(contractorId: number): Promise<RewardC
     giftName: r.gift_name,
     points: Number(r.required_points),
     requestedOn: toDate(r.created_at),
+    deliveredOn: r.delivered_at ? new Date(r.delivered_at).toISOString() : null,
     status: CLAIM_STATUS_MAP[r.status] ?? 'requested',
   }))
 }
@@ -232,9 +233,18 @@ function toGift(row: GiftRow): Gift {
     name: row.name,
     description: row.description ?? '',
     points: Number(row.required_points),
-    image: row.image_url ?? '/placeholder.svg',
-    availability: giftAvailability(row),
+  image: row.image_url ? (RENAMED_GIFT_IMAGES[row.image_url] ?? row.image_url) : '/placeholder.svg',
+  availability: giftAvailability(row),
   }
+}
+
+// New file names bust browser/CDN caches of the old images; maps rows not yet migrated.
+const RENAMED_GIFT_IMAGES: Record<string, string> = {
+  '/images/gifts/tiffin.png': '/images/gifts/tiffin-luxury.png',
+  '/images/gifts/dinner-set-steel.png': '/images/gifts/dinner-set-wide.png',
+  '/images/gifts/dinner-set-luxury.png': '/images/gifts/dinner-set-wide.png',
+  '/images/gifts/washing-machine.png': '/images/gifts/washing-machine-red.png',
+  '/images/gifts/cooler.png': '/images/gifts/cooler-blue.png',
 }
 
 const GIFT_SELECT = `SELECT g.gift_code, g.name, g.description, g.image_url, g.required_points, g.redemption_enabled,
@@ -255,7 +265,15 @@ export async function getGift(code: string): Promise<Gift | null> {
 
 export type ClaimResult = { ok: true; claim: RewardClaim } | { ok: false; reason: string }
 
-export async function claimGift(contractorId: number, giftCode: string, idempotencyKey: string): Promise<ClaimResult> {
+export const CASH_GIFT_CODE = 'cash'
+const MAX_CASH_CLAIM = 10_000_000
+
+export async function claimGift(
+  contractorId: number,
+  giftCode: string,
+  idempotencyKey: string,
+  cashAmount?: number,
+): Promise<ClaimResult> {
   const prior = await queryOne<{ contractor_id: number }>('SELECT contractor_id FROM redemption_requests WHERE idempotency_key = ?', [
     idempotencyKey,
   ])
@@ -278,10 +296,21 @@ export async function claimGift(contractorId: number, giftCode: string, idempote
       if (!gift) return { ok: false as const, reason: 'This gift is no longer available.' }
       if (giftAvailability(gift) === 'out-of-stock') return { ok: false as const, reason: 'This gift is currently out of stock.' }
 
+      let points = Number(gift.required_points)
+      let name = gift.name
+      if (gift.gift_code === CASH_GIFT_CODE) {
+        const amount = Number(cashAmount)
+        if (!Number.isInteger(amount) || amount < points || amount > MAX_CASH_CLAIM) {
+          return { ok: false as const, reason: `Enter a whole cash amount of at least ₹${points}.` }
+        }
+        points = amount
+        name = `Cash ₹${amount.toLocaleString('en-IN')}`
+      }
+
       const result = await execute(
         `INSERT INTO redemption_requests (contractor_id, gift_id, gift_name, required_points, required_tokens, status, idempotency_key)
          VALUES (?, ?, ?, ?, 0, 'requested', ?)`,
-        [contractorId, gift.id, gift.name, gift.required_points, idempotencyKey],
+        [contractorId, gift.id, name, points, idempotencyKey],
         conn,
       )
       const claimCode = padCode('CLM-', result.insertId, 5)
@@ -290,9 +319,9 @@ export async function claimGift(contractorId: number, giftCode: string, idempote
       await postLedgerEntry(conn, {
         contractorId,
         entryType: 'reserve',
-        amount: Number(gift.required_points),
+        amount: points,
         idempotencyKey: `reserve:${idempotencyKey}`,
-        reason: `Reserved for ${gift.name} (${claimCode})`,
+        reason: `Reserved for ${name} (${claimCode})`,
         redemptionId: result.insertId,
         actorType: 'contractor',
         actorId: contractorId,
@@ -311,7 +340,7 @@ export async function claimGift(contractorId: number, giftCode: string, idempote
           action: 'redemption.requested',
           entityType: 'redemption',
           entityId: result.insertId,
-          summary: `${claimCode}: ${gift.name} for ${gift.required_points} pts`,
+          summary: `${claimCode}: ${name} for ${points} pts`,
         },
         conn,
       )
@@ -320,8 +349,8 @@ export async function claimGift(contractorId: number, giftCode: string, idempote
         claim: {
           id: claimCode,
           giftId: gift.gift_code,
-          giftName: gift.name,
-          points: Number(gift.required_points),
+          giftName: name,
+          points,
           requestedOn: new Date().toISOString().slice(0, 10),
           status: 'requested' as const,
         },

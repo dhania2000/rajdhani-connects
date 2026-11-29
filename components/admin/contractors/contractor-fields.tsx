@@ -1,11 +1,30 @@
-import { FormGrid, TextArea, TextInput } from '@/components/admin/fields'
+import { FormGrid, SelectInput, TextArea, TextInput } from '@/components/admin/fields'
 import { toInputDate } from '@/components/admin/ui'
 import type { ContractorDetail } from '@/lib/server/contractors'
 
-export function ContractorFields({ c }: { c?: ContractorDetail }) {
+export function ContractorFields({
+  c,
+  admins,
+  defaultAddedBy,
+}: {
+  c?: ContractorDetail
+  /** Only passed for super admins, who can choose or change the "Added By" admin. */
+  admins?: { id: number; name: string; role: string }[]
+  defaultAddedBy?: number | null
+}) {
   return (
     <FormGrid>
       <TextInput label="Full name" name="name" required defaultValue={c?.name} />
+      {admins && admins.length > 0 ? (
+        <SelectInput
+          label="Added By"
+          name="addedByAdminId"
+          required
+          defaultValue={defaultAddedBy ? String(defaultAddedBy) : String(admins[0].id)}
+          options={admins.map((a) => ({ value: a.id, label: a.role === 'super_admin' ? `${a.name} (Super Admin)` : a.name }))}
+          hint="The admin this contractor belongs to."
+        />
+      ) : null}
       <TextInput
         label="Mobile number"
         name="mobile"

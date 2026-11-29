@@ -1,19 +1,17 @@
 'use client'
 
-import { FileText, Gift, Hammer, Landmark, Users, Wand2 } from 'lucide-react'
+import { BookOpen, Gift, Landmark, Tag, Wand2 } from 'lucide-react'
 import { useContractor } from '@/components/contractor/contractor-store'
 import { QuickActionCard, type QuickAction } from './quick-action-card'
 
-type TileKey = 'sales' | 'rewards' | 'claim' | 'catalogue' | 'offers' | 'ledger' | 'visualizer'
+type TileKey = 'rewards' | 'catalogue' | 'offers' | 'ledger' | 'visualizer'
 
 const TILE_STYLE: Record<TileKey, Omit<QuickAction, 'title' | 'subtitle'>> = {
-  sales: { href: '/contractor/sales', icon: Users, color: '#11B981' },
-  rewards: { href: '/contractor/rewards', icon: Gift, color: '#F59E0B' },
-  claim: { href: '/contractor/rewards/catalogue', icon: Gift, color: '#A855F7' },
-  catalogue: { href: '/contractor/catalogue', icon: FileText, color: '#1976F3' },
-  offers: { href: '/contractor/offers', icon: Hammer, color: '#F59E0B' },
-  ledger: { href: '/contractor/ledger', icon: Landmark, color: '#0EA5E9' },
-  visualizer: { href: '/contractor/visualizer', icon: Wand2, color: '#EC4899' },
+  rewards: { href: '/contractor/rewards', icon: Gift, tone: 'bg-gold-soft text-gold-strong' },
+  catalogue: { href: '/contractor/catalogue', icon: BookOpen, tone: 'bg-lavender text-brand' },
+  offers: { href: '/contractor/offers', icon: Tag, tone: 'bg-success/10 text-success' },
+  ledger: { href: '/contractor/ledger', icon: Landmark, tone: 'bg-info/10 text-info' },
+  visualizer: { href: '/contractor/visualizer', icon: Wand2, tone: 'bg-navy text-gold' },
 }
 
 /** Tile labels, subtitles and visibility are set by admins in Rewards Engine > App content. */
@@ -23,8 +21,11 @@ export function QuickActionsGrid() {
   if (actions.length === 0) return null
 
   return (
-    <nav aria-label="Quick actions">
-      <ul className="grid grid-cols-3 gap-2.5 max-[340px]:gap-2">
+    <nav aria-labelledby="quick-actions-title" className="animate-fade-up">
+      <h2 id="quick-actions-title" className="mb-3 px-1 text-[17px] font-bold tracking-tight text-navy">
+        Quick access
+      </h2>
+      <ul className="grid grid-cols-2 gap-3">
         {actions.map((q) => (
           <li key={q.key} className="contents">
             <QuickActionCard {...TILE_STYLE[q.key as TileKey]} title={q.title} subtitle={q.subtitle || undefined} />

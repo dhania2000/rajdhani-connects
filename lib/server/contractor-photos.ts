@@ -1,3 +1,4 @@
+import { queuePushNotification } from './push'
 import { execute, query, queryOne, withTransaction } from './db'
 import { writeAudit } from './audit'
 import { saveImageUpload } from './media'
@@ -54,6 +55,7 @@ export async function finishContractorPhotoUpload(admin: AdminSession, contracto
       conn,
     )
     await execute('INSERT INTO notification_recipients (notification_id, contractor_id) VALUES (?, ?)', [n.insertId, contractorId], conn)
+    queuePushNotification(n.insertId)
   })
   await writeAudit({
     actorType: 'admin',
@@ -64,6 +66,11 @@ export async function finishContractorPhotoUpload(admin: AdminSession, contracto
     summary: `${count} gallery photo(s) uploaded`,
   })
   return { ok: true as const }
+}
+
+export async function photoOwner(photoId: number) {
+  const row = await queryOne<{ contractor_id: number }>('SELECT contractor_id FROM contractor_photos WHERE id = ?', [photoId])
+  return row ? Number(row.contractor_id) : null
 }
 
 export async function deleteContractorPhoto(admin: AdminSession, photoId: number) {

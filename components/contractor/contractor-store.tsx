@@ -10,7 +10,7 @@ import type { Gift, NotificationPreferences, RewardClaim } from '@/lib/types'
 type ClaimOutcome = { ok: true; claim: RewardClaim } | { ok: false; reason: string }
 
 interface ContractorStore extends ContractorAppState {
-  claimGift: (gift: Gift, idempotencyKey: string) => Promise<ClaimOutcome>
+  claimGift: (gift: Gift, idempotencyKey: string, cashAmount?: number) => Promise<ClaimOutcome>
   setPreference: (key: keyof NotificationPreferences, value: boolean) => Promise<void>
   markAllNotificationsRead: () => Promise<void>
   refresh: () => Promise<unknown>
@@ -41,10 +41,10 @@ export function ContractorProvider({ initialState, children }: { initialState: C
   const state = data ?? initialState
 
   const claimGift = useCallback<ContractorStore['claimGift']>(
-    async (gift, idempotencyKey) => {
+    async (gift, idempotencyKey, cashAmount) => {
       if (gift.availability === 'out-of-stock') return { ok: false, reason: 'This gift is currently out of stock.' }
-      if (state.availablePoints < gift.points) return { ok: false, reason: 'Insufficient reward balance.' }
-      const result = await claimGiftAction(gift.id, idempotencyKey)
+      if (state.availablePoints < (cashAmount ?? gift.points)) return { ok: false, reason: 'Insufficient reward balance.' }
+      const result = await claimGiftAction(gift.id, idempotencyKey, cashAmount)
       await mutate()
       return result
     },

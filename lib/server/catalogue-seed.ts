@@ -1,5 +1,7 @@
 import type { Pool, RowDataPacket } from 'mysql2/promise'
 
+const EPOXY_IMAGE = '/images/products/epoxy.png'
+
 /**
  * One-time catalogue additions. Each batch runs once per database (tracked in
  * contractor_app_configuration), so products an admin later edits or deletes are never re-added.
@@ -74,6 +76,14 @@ const SEEDS: { key: string; brand: string; products: SeedProduct[] }[] = [
       },
     ],
   },
+  {
+    key: 'seed_epoxy_products_v1',
+    brand: '',
+    products: [
+      { category: 'epoxy', name: 'Epoxy05', unit: 'per pack', points: 100, description: 'Epoxy tile grout.', image: EPOXY_IMAGE, order: 1 },
+      { category: 'epoxy', name: 'Epoxy01', unit: 'per pack', points: 50, description: 'Epoxy tile grout.', image: EPOXY_IMAGE, order: 2 },
+    ],
+  },
 ]
 
 interface SeedProduct {
@@ -102,13 +112,17 @@ const CATEGORY_DEFAULTS: Record<string, { name: string; image: string; order: nu
   marble: { name: 'Marble', image: '/images/products/marble.png', order: 4 },
   stone: { name: 'Stone', image: '/images/products/stone.png', order: 5 },
   other: { name: 'Other Products', image: '/images/products/other.png', order: 6 },
+  epoxy: { name: 'Epoxy', image: EPOXY_IMAGE, order: 7 },
 }
 
-/** Finds a category by its code, creating it (with the standard name/picture) if an admin removed it. */
+/** Finds a category by its code or standard name, creating it (with the standard name/picture) if missing. */
 async function categoryId(pool: Pool, slug: string) {
-  const [rows] = await pool.query<RowDataPacket[]>('SELECT id FROM product_categories WHERE slug = ? LIMIT 1', [slug])
-  if (rows[0]) return Number(rows[0].id)
   const d = CATEGORY_DEFAULTS[slug] ?? { name: slug, image: null, order: 99 }
+  const [rows] = await pool.query<RowDataPacket[]>(
+    'SELECT id FROM product_categories WHERE slug = ? OR name = ? ORDER BY slug = ? DESC LIMIT 1',
+    [slug, d.name, slug],
+  )
+  if (rows[0]) return Number(rows[0].id)
   const [r] = await pool.query<RowDataPacket[] & { insertId: number }>(
     "INSERT INTO product_categories (slug, name, image_url, display_order, status) VALUES (?, ?, ?, ?, 'active')",
     [slug, d.name, d.image, d.order],
@@ -116,7 +130,25 @@ async function categoryId(pool: Pool, slug: string) {
   return Number((r as unknown as { insertId: number }).insertId)
 }
 
+/** One-time picture fix for databases where the Epoxy category/products were created without one. */
+async function applyEpoxyImages(pool: Pool) {
+  const key = 'seed_epoxy_images_v1'
+  const [claim] = await pool.query<RowDataPacket[] & { affectedRows: number }>(
+    "INSERT IGNORE INTO contractor_app_configuration (config_key, config_value) VALUES (?, 'done')",
+    [key],
+  )
+  if ((claim as unknown as { affectedRows: number }).affectedRows === 0) return
+  const unset = "(image_url IS NULL OR image_url = '' OR image_url = '/images/products/other.png')"
+  await pool.query(`UPDATE product_categories SET image_url = ? WHERE (slug = 'epoxy' OR name = 'Epoxy') AND ${unset}`, [EPOXY_IMAGE])
+  await pool.query(
+    `UPDATE products SET image_url = ?
+     WHERE category_id IN (SELECT id FROM (SELECT id FROM product_categories WHERE slug = 'epoxy' OR name = 'Epoxy') c) AND ${unset}`,
+    [EPOXY_IMAGE],
+  )
+}
+
 export async function runCatalogueSeeds(pool: Pool) {
+  await applyEpoxyImages(pool)
   for (const seed of SEEDS) {
     const [done] = await pool.query<RowDataPacket[]>('SELECT 1 FROM contractor_app_configuration WHERE config_key = ?', [seed.key])
     if (done.length > 0) continue

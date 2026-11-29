@@ -1,3 +1,4 @@
+import { queuePushNotification } from './push'
 import type { PoolConnection } from 'mysql2/promise'
 import { z } from 'zod'
 import { execute, isDuplicateKeyError, padCode, query, queryOne, withTransaction } from './db'
@@ -361,6 +362,7 @@ async function notify(
     conn,
   )
   await execute('INSERT INTO notification_recipients (notification_id, contractor_id) VALUES (?, ?)', [n.insertId, contractorId], conn)
+  queuePushNotification(n.insertId)
 }
 
 export { notify as notifyContractor }

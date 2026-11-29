@@ -27,7 +27,7 @@ export function ContractorRowActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="flex size-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-app-bg hover:text-ink"
+          className="flex size-10 items-center justify-center rounded-full text-lux-muted transition-colors hover:bg-lux-gold-soft hover:text-lux-ink"
           aria-label={`Actions for ${contractor.name}`}
         >
           <MoreHorizontal className="size-5" aria-hidden="true" />

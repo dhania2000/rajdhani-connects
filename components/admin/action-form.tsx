@@ -1,10 +1,11 @@
 'use client'
 
-import { useActionState, useEffect, useMemo, type ReactNode } from 'react'
+import { useActionState, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import type { AdminActionState } from '@/app/admin/(panel)/panel-actions'
 import { withSafeAction } from './safe-action'
@@ -18,6 +19,7 @@ export function ActionForm({
   submitLabel,
   submitVariant = 'default',
   inline = false,
+  onSuccess,
 }: {
   action: Action
   children?: ReactNode
@@ -25,17 +27,66 @@ export function ActionForm({
   submitLabel?: string
   submitVariant?: 'default' | 'outline' | 'destructive' | 'secondary' | 'ghost'
   inline?: boolean
+  /** Runs after the action succeeds (e.g. to close the dialog holding the form). */
+  onSuccess?: () => void
 }) {
   const safeAction = useMemo(() => withSafeAction(action), [action])
   const [state, formAction] = useActionState<AdminActionState, FormData>(safeAction, {})
+  const formRef = useRef<HTMLFormElement>(null)
+  const confirmedRef = useRef(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const needsConfirm = submitVariant === 'destructive'
+
+  const onSuccessRef = useRef(onSuccess)
+  onSuccessRef.current = onSuccess
 
   useEffect(() => {
     if (state.error) toast.error(state.error)
-    else if (state.message) toast.success(state.message)
+    else if (state.message) {
+      toast.success(state.message)
+      onSuccessRef.current?.()
+    }
   }, [state])
 
   return (
-    <form action={formAction} className={cn(inline ? 'flex flex-wrap items-end gap-2' : 'flex flex-col gap-4', className)}>
+    <form
+      ref={formRef}
+      action={formAction}
+      onSubmit={(e) => {
+        if (!needsConfirm) return
+        if (confirmedRef.current) {
+          confirmedRef.current = false
+          return
+        }
+        e.preventDefault()
+        setConfirmOpen(true)
+      }}
+      className={cn(inline ? 'flex flex-wrap items-end gap-2' : 'flex flex-col gap-4', className)}
+    >
+      {needsConfirm ? (
+        <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{submitLabel ? `${submitLabel}?` : 'Are you sure?'}</DialogTitle>
+              <DialogDescription>This is a sensitive action and takes effect immediately. Please confirm you want to continue.</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => {
+                  setConfirmOpen(false)
+                  confirmedRef.current = true
+                  formRef.current?.requestSubmit()
+                }}
+              >
+                {submitLabel ?? 'Confirm'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {children}
       {submitLabel ? <SubmitButton label={submitLabel} variant={submitVariant} /> : null}
       {state.error ? (

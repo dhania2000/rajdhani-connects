@@ -8,7 +8,7 @@ const QUICK = [
   { href: '/admin/rewards-engine/activities', label: 'Record activity' },
   { href: '/admin/rewards-engine/points-tokens', label: 'Assign points / tokens' },
   { href: '/admin/rewards-engine/gifts', label: 'Add gift' },
-  { href: '/admin/rewards-engine/redemptions?status=requested', label: 'Review claims' },
+  { href: '/admin/rewards-engine/redemptions?status=new', label: 'Review claims' },
 ]
 
 export async function OverviewTab() {
@@ -16,12 +16,12 @@ export async function OverviewTab() {
     getRewardsOverview(),
     getDashboardMetrics(),
     listRecentTransactions(10),
-    listRedemptions('requested'),
+    listRedemptions('new'),
   ])
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         <StatCard label="Active reward rules" value={fmtNumber(o.active_rules)} icon={Scale} />
         <StatCard label="Total points issued" value={fmtNumber(o.points_issued)} icon={Coins} tone="green" />
         <StatCard label="Total tokens issued" value={fmtNumber(o.tokens_issued)} icon={Ticket} tone="green" />

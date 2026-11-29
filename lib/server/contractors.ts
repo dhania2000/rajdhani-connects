@@ -1,9 +1,26 @@
+import { queuePushNotification } from './push'
 import { z } from 'zod'
 import { execute, isDuplicateKeyError, padCode, query, queryOne, withTransaction } from './db'
 import { writeAudit } from './audit'
 import { generateTemporaryPassword, hashPassword } from './passwords'
 import { revokeAllSessions, type AdminSession } from './auth'
 import { postLedgerEntry, InsufficientBalanceError } from './ledger'
+import { awardReferralOnApproval, pushReferralNotifications } from './referrals'
+
+/**
+ * Super admins manage every contractor; other admins only those whose "Added By" is them.
+ * Returns a SQL condition on the `contractors` alias plus its parameters.
+ */
+export function contractorScope(admin: Pick<AdminSession, 'role' | 'adminId'>, alias = 'c') {
+  return admin.role === 'super_admin'
+    ? { sql: '1=1', params: [] as unknown[] }
+    : { sql: `${alias}.added_by_admin_id = ?`, params: [admin.adminId] as unknown[] }
+}
+
+export async function canManageContractor(admin: Pick<AdminSession, 'role' | 'adminId'>, contractorId: number) {
+  if (admin.role === 'super_admin') return true
+  return Boolean(await queryOne('SELECT 1 FROM contractors WHERE id = ? AND added_by_admin_id = ?', [contractorId, admin.adminId]))
+}
 
 export type AccountStatus = 'pending_approval' | 'active' | 'suspended' | 'inactive' | 'archived'
 export type VerificationStatus = 'pending' | 'verified' | 'rejected'
@@ -71,6 +88,7 @@ export interface IssuedCredentials {
 export async function createContractor(
   admin: AdminSession,
   input: CreateContractorInput,
+  addedByAdminId: number = admin.adminId,
 ): Promise<{ ok: true; credentials: IssuedCredentials } | { ok: false; error: string; field?: string }> {
   const username = input.mobile
   const temporaryPassword = input.mobile
@@ -82,8 +100,8 @@ export async function createContractor(
       const result = await execute(
         `INSERT INTO contractors
            (name, mobile, alternate_mobile, email, address, area, city, district, state, pin_code, joining_date, notes,
-            verification_status, account_status, approved_at, approved_by_admin_id, created_by_admin_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            verification_status, account_status, approved_at, approved_by_admin_id, created_by_admin_id, added_by_admin_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           input.name,
           input.mobile,
@@ -102,6 +120,7 @@ export async function createContractor(
           input.activateNow ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null,
           input.activateNow ? admin.adminId : null,
           admin.adminId,
+          addedByAdminId,
         ],
         conn,
       )
@@ -159,12 +178,85 @@ export async function createContractor(
   }
 }
 
-export async function updateContractorDetails(admin: AdminSession, contractorId: number, input: ContractorDetailsInput) {
+export const contractorSignupSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your full name.').max(120),
+  mobile,
+  city: optionalText(80),
+  area: optionalText(120),
+})
+
+export type ContractorSignupInput = z.infer<typeof contractorSignupSchema>
+
+// Self sign-up: the account stays pending until an admin approves it from the panel.
+export async function registerContractor(
+  input: ContractorSignupInput,
+  password: string,
+  referrerId: number | null = null,
+  addedByAdminId: number | null = null,
+): Promise<{ ok: true; contractorId: number } | { ok: false; error: string }> {
+  const passwordHash = await hashPassword(password)
+  try {
+    return await withTransaction(async (conn) => {
+      const result = await execute(
+        `INSERT INTO contractors (name, mobile, area, city, joining_date, verification_status, account_status, referred_by_contractor_id, added_by_admin_id)
+         VALUES (?, ?, ?, ?, UTC_DATE(), 'pending', 'pending_approval', ?, ?)`,
+        [input.name, input.mobile, input.area, input.city, referrerId, addedByAdminId],
+        conn,
+      )
+      const contractorId = result.insertId
+      const contractorCode = padCode('RTS-C-', contractorId, 5)
+      await execute('UPDATE contractors SET contractor_code = ? WHERE id = ?', [contractorCode, contractorId], conn)
+      await execute(
+        `INSERT INTO contractor_credentials (contractor_id, username, password_hash, must_change_password, password_changed_at)
+         VALUES (?, ?, ?, 0, UTC_TIMESTAMP())`,
+        [contractorId, input.mobile, passwordHash],
+        conn,
+      )
+      await execute('INSERT INTO contractor_notification_preferences (contractor_id) VALUES (?)', [contractorId], conn)
+      await execute(
+        `INSERT INTO reward_balances (contractor_id, currency, token_category_id) VALUES (?, 'points', 0)`,
+        [contractorId],
+        conn,
+      )
+      await execute(
+        `INSERT INTO contractor_verifications (contractor_id, action, note, admin_id) VALUES (?, 'submitted', 'Self sign-up', NULL)`,
+        [contractorId],
+        conn,
+      )
+      await writeAudit(
+        {
+          actorType: 'contractor',
+          actorId: contractorId,
+          action: 'contractor.signed_up',
+          entityType: 'contractor',
+          entityId: contractorId,
+          summary: `${input.name} (${contractorCode}) signed up and is awaiting approval`,
+        },
+        conn,
+      )
+      return { ok: true as const, contractorId }
+    })
+  } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return { ok: false, error: 'This mobile number is already registered. Please log in instead.' }
+    }
+    throw error
+  }
+}
+
+/** `addedByAdminId` is only applied when given (super admins reassigning a contractor). */
+export async function updateContractorDetails(
+  admin: AdminSession,
+  contractorId: number,
+  input: ContractorDetailsInput,
+  addedByAdminId?: number | null,
+) {
+  const reassign = addedByAdminId !== undefined
   try {
     const result = await withTransaction(async (conn) => {
       const updated = await execute(
       `UPDATE contractors SET name = ?, mobile = ?, alternate_mobile = ?, email = ?, address = ?, area = ?, city = ?,
-         district = ?, state = ?, pin_code = ?, joining_date = ?, notes = ?
+         district = ?, state = ?, pin_code = ?, joining_date = ?, notes = ?${reassign ? ', added_by_admin_id = ?' : ''}
        WHERE id = ?`,
       [
         input.name,
@@ -179,6 +271,7 @@ export async function updateContractorDetails(admin: AdminSession, contractorId:
         input.pinCode,
         input.joiningDate,
         input.notes,
+        ...(reassign ? [addedByAdminId] : []),
         contractorId,
       ],
       conn,
@@ -263,8 +356,10 @@ export async function changeContractorStatus(admin: AdminSession, contractorId: 
       },
       conn,
     )
-    return { ok: true as const }
+    const referralPushIds = action === 'approve' ? await awardReferralOnApproval(conn, contractorId) : []
+    return { ok: true as const, referralPushIds }
   })
+  if (outcome.ok) pushReferralNotifications(outcome.referralPushIds)
   if (outcome.ok && rule.revoke) await revokeAllSessions('contractor', contractorId)
   return outcome
 }
@@ -323,6 +418,27 @@ export async function setContractorPhoto(
   return { ok: true as const }
 }
 
+// Always resolves the same way so the form cannot be used to discover registered numbers.
+export async function requestContractorPasswordReset(mobileNumber: string) {
+  const contractor = await queryOne<{ id: number; name: string; contractor_code: string }>(
+    `SELECT c.id, c.name, c.contractor_code FROM contractors c
+     JOIN contractor_credentials cc ON cc.contractor_id = c.id
+     WHERE c.mobile = ? AND c.account_status <> 'archived'
+       AND (cc.reset_requested_at IS NULL OR cc.reset_requested_at < UTC_TIMESTAMP() - INTERVAL 10 MINUTE)`,
+    [mobileNumber],
+  )
+  if (!contractor) return
+  await execute('UPDATE contractor_credentials SET reset_requested_at = UTC_TIMESTAMP() WHERE contractor_id = ?', [contractor.id])
+  await writeAudit({
+    actorType: 'contractor',
+    actorId: contractor.id,
+    action: 'contractor.password_reset_requested',
+    entityType: 'contractor',
+    entityId: contractor.id,
+    summary: `${contractor.name} (${contractor.contractor_code}) requested a password reset`,
+  })
+}
+
 export async function resetContractorPassword(admin: AdminSession, contractorId: number) {
   const contractor = await queryOne<{ name: string; mobile: string; contractor_code: string; username: string }>(
     `SELECT c.name, c.mobile, c.contractor_code, cc.username
@@ -334,7 +450,8 @@ export async function resetContractorPassword(admin: AdminSession, contractorId:
   const hash = await hashPassword(temporaryPassword)
   await withTransaction(async (conn) => {
     await execute(
-      `UPDATE contractor_credentials SET password_hash = ?, must_change_password = 1, failed_attempts = 0, locked_until = NULL
+      `UPDATE contractor_credentials SET password_hash = ?, must_change_password = 1, failed_attempts = 0, locked_until = NULL,
+           reset_requested_at = NULL
        WHERE contractor_id = ?`,
       [hash, contractorId],
       conn,
@@ -434,6 +551,7 @@ export async function adjustContractorPoints(admin: AdminSession, contractorId: 
             conn,
           )
           await execute('INSERT INTO notification_recipients (notification_id, contractor_id) VALUES (?, ?)', [n.insertId, contractorId], conn)
+          queuePushNotification(n.insertId)
         }
       }
       return { ok: true as const }
@@ -465,6 +583,7 @@ export interface ContractorListRow {
   earned: number
   /** 1 = most points earned among all (non-archived) contractors; ties share a rank. */
   rank: number
+  added_by_name: string | null
 }
 
 /** Points a contractor has earned to date (ignores what they spent), net of reversed / returned points. */
@@ -496,9 +615,10 @@ export interface ContractorListFilters {
 
 export const CONTRACTOR_PAGE_SIZE = 20
 
-export async function listContractors(filters: ContractorListFilters) {
-  const where: string[] = ['1=1']
-  const params: unknown[] = []
+export async function listContractors(filters: ContractorListFilters, admin: Pick<AdminSession, 'role' | 'adminId'>) {
+  const scope = contractorScope(admin)
+  const where: string[] = [scope.sql]
+  const params: unknown[] = [...scope.params]
   if (filters.q) {
     where.push('(c.name LIKE ? OR c.mobile LIKE ? OR c.contractor_code LIKE ? OR cc.username LIKE ? OR c.area LIKE ?)')
     const like = `%${filters.q.replace(/[%_\\]/g, '\\$&')}%`
@@ -520,9 +640,10 @@ export async function listContractors(filters: ContractorListFilters) {
     query<ContractorListRow>(
       `SELECT c.id, c.contractor_code, c.name, c.mobile, c.photo_url, c.area, c.city, c.account_status, c.verification_status,
               c.joining_date, COALESCE(b.available, 0) AS available, COALESCE(b.pending, 0) AS pending, cc.last_login_at,
-              ${EARNED_SQL('b')} AS earned, ${RANK_SQL} AS \`rank\`
+              ${EARNED_SQL('b')} AS earned, ${RANK_SQL} AS \`rank\`, ab.name AS added_by_name
        FROM contractors c
        LEFT JOIN contractor_credentials cc ON cc.contractor_id = c.id
+       LEFT JOIN admins ab ON ab.id = c.added_by_admin_id
        LEFT JOIN reward_balances b ON b.contractor_id = c.id AND b.currency = 'points' AND b.token_category_id = 0
        WHERE ${whereSql}
        ORDER BY earned DESC, c.name ASC, c.id ASC
@@ -562,13 +683,18 @@ export interface ContractorDetail {
   last_login_at: string | null
   locked: number
   failed_attempts: number
+  reset_requested_at: string | null
+  added_by_admin_id: number | null
+  added_by_name: string | null
 }
 
 export async function getContractorDetail(id: number) {
   const contractor = await queryOne<ContractorDetail>(
-    `SELECT c.*, cc.username, cc.must_change_password, cc.last_login_at, cc.failed_attempts,
-            (cc.locked_until IS NOT NULL AND cc.locked_until > UTC_TIMESTAMP()) AS locked
-     FROM contractors c JOIN contractor_credentials cc ON cc.contractor_id = c.id WHERE c.id = ?`,
+    `SELECT c.*, cc.username, cc.must_change_password, cc.last_login_at, cc.failed_attempts, cc.reset_requested_at,
+            (cc.locked_until IS NOT NULL AND cc.locked_until > UTC_TIMESTAMP()) AS locked, ab.name AS added_by_name
+     FROM contractors c JOIN contractor_credentials cc ON cc.contractor_id = c.id
+     LEFT JOIN admins ab ON ab.id = c.added_by_admin_id
+     WHERE c.id = ?`,
     [id],
   )
   if (!contractor) return null

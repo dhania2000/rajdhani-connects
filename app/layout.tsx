@@ -1,10 +1,13 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
+import { Inter, Noto_Sans_Devanagari } from 'next/font/google'
 import { getLogoUrl, logoVersion } from '@/lib/server/branding'
+import { AppUpdateChecker } from '@/components/app-update-checker'
+import { TranslatorLoader } from '@/components/shared/translator-loader'
 import './globals.css'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
+const devanagari = Noto_Sans_Devanagari({ subsets: ['devanagari'], variable: '--font-devanagari', weight: ['400', '500', '600', '700'] })
 
 const baseMetadata: Metadata = {
   title: 'Rajdhani Connects – Contractor Rewards',
@@ -34,7 +37,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   colorScheme: 'light',
-  themeColor: '#141b3d',
+  themeColor: '#182343',
 }
 
 export default function RootLayout({
@@ -43,9 +46,11 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} bg-app-bg`}>
+    <html lang="en" className={`${inter.variable} ${devanagari.variable} bg-app-bg`}>
       <body className="antialiased">
         {children}
+        <AppUpdateChecker />
+        <TranslatorLoader />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

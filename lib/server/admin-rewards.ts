@@ -1,3 +1,4 @@
+import { queuePushNotification } from './push'
 import { z } from 'zod'
 import { execute, padCode, query, queryOne, withTransaction } from './db'
 import { writeAudit } from './audit'
@@ -167,14 +168,34 @@ const STATUS_TITLES: Record<string, string> = {
   cancelled: 'Gift claim cancelled',
 }
 
-export async function listRedemptions(status?: string) {
-  const valid = status && Object.keys(STATUS_TITLES).concat('requested').includes(status)
+/** Simple admin view: each claim is New, Confirmed, Delivered or Deleted. */
+export const REDEMPTION_GROUPS = {
+  new: ['requested', 'under_review'],
+  confirmed: ['approved', 'ready_for_handover'],
+  delivered: ['delivered', 'completed'],
+  deleted: ['rejected', 'cancelled'],
+} as const satisfies Record<string, readonly RedemptionStatus[]>
+
+export type RedemptionGroup = keyof typeof REDEMPTION_GROUPS
+
+export function redemptionGroupOf(status: string): RedemptionGroup {
+  for (const [group, statuses] of Object.entries(REDEMPTION_GROUPS)) {
+    if ((statuses as readonly string[]).includes(status)) return group as RedemptionGroup
+  }
+  return 'new'
+}
+
+export async function listRedemptions(group?: string) {
+  const statuses = group && group in REDEMPTION_GROUPS ? [...REDEMPTION_GROUPS[group as RedemptionGroup]] : null
   return query<{
     id: number
     claim_code: string
     contractor_id: number
     contractor_name: string
     contractor_mobile: string
+    contractor_code: string | null
+    contractor_photo: string | null
+    contractor_city: string | null
     gift_name: string
     required_points: number
     required_tokens: number
@@ -182,17 +203,27 @@ export async function listRedemptions(status?: string) {
     rejection_reason: string | null
     internal_note: string | null
     handover_reference: string | null
+    delivered_at: string | null
     created_at: string
     updated_at: string
   }>(
-    `SELECT r.id, r.claim_code, r.contractor_id, c.name AS contractor_name, c.mobile AS contractor_mobile, r.gift_name,
-            r.required_points, r.required_tokens, r.status, r.rejection_reason, r.internal_note, r.handover_reference, r.created_at, r.updated_at
+    `SELECT r.id, r.claim_code, r.contractor_id, c.name AS contractor_name, c.mobile AS contractor_mobile,
+            c.contractor_code, c.photo_url AS contractor_photo, c.city AS contractor_city, r.gift_name,
+            r.required_points, r.required_tokens, r.status, r.rejection_reason, r.internal_note, r.handover_reference,
+            r.delivered_at, r.created_at, r.updated_at
      FROM redemption_requests r JOIN contractors c ON c.id = r.contractor_id
-     ${valid ? 'WHERE r.status = ?' : ''}
+     ${statuses ? `WHERE r.status IN (${statuses.map(() => '?').join(',')})` : ''}
      ORDER BY FIELD(r.status, 'requested', 'under_review', 'approved', 'ready_for_handover', 'delivered', 'completed', 'rejected', 'cancelled'), r.created_at DESC
      LIMIT 200`,
-    valid ? [status] : [],
+    statuses ?? [],
   )
+}
+
+export async function countOpenRedemptions() {
+  const row = await queryOne<{ open: number }>(
+    "SELECT COUNT(*) AS open FROM redemption_requests WHERE status IN ('requested','under_review','approved','ready_for_handover')",
+  )
+  return Number(row?.open ?? 0)
 }
 
 /** Moves a claim through its lifecycle; reserved points are released on reject/cancel and converted to redeemed on delivery. */
@@ -463,6 +494,7 @@ export async function saveOffer(admin: AdminSession, offerId: number | null, inp
         [n.insertId, ...(input.audience === 'all' ? [] : recipients)],
         conn,
       )
+      queuePushNotification(n.insertId)
     }
     await writeAudit(
       { actorType: 'admin', actorId: admin.adminId, action: offerId ? 'offer.updated' : 'offer.created', entityType: 'offer', entityId: id, summary: `${input.title} (${input.status})` },
@@ -508,6 +540,7 @@ export async function sendBroadcast(admin: AdminSession, input: z.infer<typeof b
       [n.insertId, ...(input.audience === 'all' ? [] : input.contractorIds)],
       conn,
     )
+    queuePushNotification(n.insertId)
     await writeAudit({ actorType: 'admin', actorId: admin.adminId, action: 'notification.sent', entityType: 'notification', entityId: n.insertId, summary: `${input.title} -> ${r.affectedRows}` }, conn)
     return { ok: true as const, recipients: r.affectedRows }
   })
@@ -628,8 +661,14 @@ export async function getDashboardMetrics() {
     points_available: number
     points_reserved: number
     tokens_available: number
+    points_issued: number
+    points_redeemed: number
+    rewards_distributed: number
   }>(
     `SELECT
+       (SELECT COALESCE(SUM(amount),0) FROM reward_transactions WHERE currency = 'points' AND entry_type IN ('earn','manual_credit')) AS points_issued,
+       (SELECT COALESCE(SUM(amount),0) FROM reward_transactions WHERE currency = 'points' AND entry_type = 'redeem') AS points_redeemed,
+       (SELECT COUNT(*) FROM redemption_requests WHERE status IN ('delivered','completed')) AS rewards_distributed,
        (SELECT COUNT(*) FROM contractors) AS contractors_total,
        (SELECT COUNT(*) FROM contractors WHERE account_status = 'active') AS contractors_active,
        (SELECT COUNT(*) FROM contractors WHERE account_status = 'pending_approval') AS contractors_pending,
@@ -668,7 +707,20 @@ export async function getDashboardMetrics() {
      LEFT JOIN contractors c ON l.actor_type = 'contractor' AND c.id = l.actor_id
      ORDER BY l.id DESC LIMIT 8`,
   )
-  return { counts: counts!, monthly, top, recent }
+  const registrations = await query<{
+    id: number
+    name: string
+    contractor_code: string
+    mobile: string
+    city: string | null
+    account_status: string
+    verification_status: string
+    created_at: string
+  }>(
+    `SELECT id, name, contractor_code, mobile, city, account_status, verification_status, created_at
+     FROM contractors ORDER BY id DESC LIMIT 6`,
+  )
+  return { counts: counts!, monthly, top, recent, registrations }
 }
 
 export async function listContractorOptions() {
@@ -764,12 +816,23 @@ export async function getContractorPerformance(contractorId: number, from: strin
   }
 }
 
-export async function getAdminAlertCount() {
-  const row = await queryOne<{ total: number }>(
+export type AdminAlerts = { sales: number; redemptions: number; cartRequests: number }
+
+export async function getAdminAlerts(): Promise<AdminAlerts> {
+  const row = await queryOne<{ sales: number; redemptions: number; cart_requests: number }>(
     `SELECT
-       (SELECT COUNT(*) FROM reward_activities WHERE status = 'submitted') +
-       (SELECT COUNT(*) FROM redemption_requests WHERE status = 'requested') +
-       (SELECT COUNT(*) FROM product_enquiries WHERE status = 'new') AS total`,
+      (SELECT COUNT(*) FROM reward_activities WHERE status = 'submitted') AS sales,
+      (SELECT COUNT(*) FROM redemption_requests WHERE status = 'requested') AS redemptions,
+      (SELECT COUNT(*) FROM product_enquiries WHERE status = 'new') AS cart_requests`,
   )
-  return Number(row?.total ?? 0)
+  return {
+    sales: Number(row?.sales ?? 0),
+    redemptions: Number(row?.redemptions ?? 0),
+    cartRequests: Number(row?.cart_requests ?? 0),
+  }
+}
+
+export async function getAdminAlertCount() {
+  const a = await getAdminAlerts()
+  return a.sales + a.redemptions + a.cartRequests
 }

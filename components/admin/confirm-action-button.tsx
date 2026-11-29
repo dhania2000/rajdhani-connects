@@ -91,11 +91,7 @@ export function ConfirmActionButton({
               </p>
             ) : null}
             <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
-              </DialogClose>
+              <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
               <ConfirmSubmit label={confirmLabel} destructive={destructive} />
             </DialogFooter>
           </form>

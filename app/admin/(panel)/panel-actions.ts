@@ -6,12 +6,14 @@ import { requireAdmin } from '@/lib/server/auth'
 import { InsufficientBalanceError } from '@/lib/server/ledger'
 import { completeCartRequest, saveCartRequestItems, setCartRequestStatus, type CartLineEdit } from '@/lib/server/enquiries'
 import { isUploadedFile, saveImageUpload } from '@/lib/server/media'
-import { addContractorPhoto, deleteContractorPhoto, finishContractorPhotoUpload, listContractorPhotos, type ContractorPhoto } from '@/lib/server/contractor-photos'
+import { referralSettingsSchema, saveReferralSettings } from '@/lib/server/referrals'
+import { addContractorPhoto, deleteContractorPhoto, finishContractorPhotoUpload, listContractorPhotos, photoOwner, type ContractorPhoto } from '@/lib/server/contractor-photos'
 import {
   adjustContractorPoints,
   bulkAdjustContractorPoints,
   bulkAdjustmentSchema,
   adjustmentSchema,
+  canManageContractor,
   changeContractorStatus,
   contractorDetailsSchema,
   createContractor,
@@ -66,6 +68,8 @@ import {
   saveTarget,
   targetSchema,
 } from '@/lib/server/catalogue-admin'
+import { createAdmin, createAdminSchema, isActiveAdmin, setAdminStatus, updateAdmin, updateAdminSchema, updateOwnProfile } from '@/lib/server/admins'
+import type { AdminSession } from '@/lib/server/auth'
 import {
   DELETABLE_ENTITIES,
   deleteRecord,
@@ -113,38 +117,63 @@ function done(result: Result | { ok: boolean; error?: string }, message: string)
 
 // Contractors ----------------------------------------------------------------
 
+const NOT_YOURS = 'You can only manage contractors added by you.'
+
+/** Signed-in admin, if they may manage this contractor (super admins manage all). */
+async function adminFor(contractorId: number | null): Promise<AdminSession | null> {
+  const admin = await requireAdmin()
+  if (!contractorId) return null
+  return (await canManageContractor(admin, contractorId)) ? admin : null
+}
+
+/** "Added By" from a form: super admins choose any active admin; other admins always own what they add. */
+async function addedByFrom(admin: AdminSession, fd: FormData): Promise<number | { error: string }> {
+  if (admin.role !== 'super_admin') return admin.adminId
+  const chosen = idOf(fd, 'addedByAdminId')
+  if (!chosen) return admin.adminId
+  return (await isActiveAdmin(chosen)) ? chosen : { error: 'Choose a valid admin for Added By.' }
+}
+
 export async function createContractorAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
   const admin = await requireAdmin()
   const parsed = parse(createContractorSchema, { ...entries(fd), activateNow: fd.get('activateNow') === 'on' })
   if ('error' in parsed) return { error: parsed.error }
-  const result = await createContractor(admin, parsed.data)
+  const addedBy = await addedByFrom(admin, fd)
+  if (typeof addedBy !== 'number') return addedBy
+  const result = await createContractor(admin, parsed.data, addedBy)
   if (!result.ok) return { error: result.error }
   revalidatePath('/admin', 'layout')
   return { ok: true, message: 'Contractor created.', credentials: result.credentials }
 }
 
 export async function updateContractorAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
-  const admin = await requireAdmin()
   const id = idOf(fd)
-  if (!id) return { error: 'Contractor not found.' }
+  const admin = await adminFor(id)
+  if (!id || !admin) return { error: id ? NOT_YOURS : 'Contractor not found.' }
   const parsed = parse(contractorDetailsSchema, entries(fd))
   if ('error' in parsed) return { error: parsed.error }
-  return done(await updateContractorDetails(admin, id, parsed.data), 'Details saved.')
+  let addedBy: number | undefined
+  if (admin.role === 'super_admin' && fd.has('addedByAdminId')) {
+    const chosen = await addedByFrom(admin, fd)
+    if (typeof chosen !== 'number') return chosen
+    addedBy = chosen
+  }
+  return done(await updateContractorDetails(admin, id, parsed.data, addedBy), 'Details saved.')
 }
 
 const STATUS_ACTIONS: StatusAction[] = ['approve', 'verify', 'reject', 'suspend', 'reactivate', 'deactivate', 'archive', 'unarchive']
 
 export async function deleteContractorAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
-  const admin = await requireAdmin()
   const id = idOf(fd)
-  if (!id) return { error: 'Contractor not found.' }
+  const admin = await adminFor(id)
+  if (!id || !admin) return { error: id ? NOT_YOURS : 'Contractor not found.' }
   return done(await deleteContractor(admin, id), 'Contractor deleted.')
 }
 
 export async function contractorPhotoAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
-  const admin = await requireAdmin()
   const id = idOf(fd)
-  if (!id) return { error: 'Contractor not found.' }
+  const admin = await adminFor(id)
+  if (!id || !admin) return { error: id ? NOT_YOURS : 'Contractor not found.' }
   if (fd.get('remove') === '1') return done(await setContractorPhoto({ type: 'admin', id: admin.adminId }, id, null), 'Photo removed.')
   const upload = await uploadImage(fd, 'photoFile', admin.adminId)
   if (!upload) return { error: 'Choose an image to upload.' }
@@ -170,8 +199,9 @@ export async function updateNotificationAction(_: AdminActionState, fd: FormData
 }
 
 export async function contractorStatusAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
-  const admin = await requireAdmin()
   const id = idOf(fd)
+  const admin = await adminFor(id)
+  if (!id || !admin) return { error: id ? NOT_YOURS : 'Contractor not found.' }
   const action = String(fd.get('action')) as StatusAction
   if (!id || !STATUS_ACTIONS.includes(action)) return { error: 'Invalid request.' }
   const note = String(fd.get('note') ?? '').trim() || null
@@ -179,9 +209,9 @@ export async function contractorStatusAction(_: AdminActionState, fd: FormData):
 }
 
 export async function resetPasswordAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
-  const admin = await requireAdmin()
   const id = idOf(fd)
-  if (!id) return { error: 'Contractor not found.' }
+  const admin = await adminFor(id)
+  if (!id || !admin) return { error: id ? NOT_YOURS : 'Contractor not found.' }
   const result = await resetContractorPassword(admin, id)
   if (!result.ok) return { error: result.error }
   revalidatePath('/admin', 'layout')
@@ -189,17 +219,17 @@ export async function resetPasswordAction(_: AdminActionState, fd: FormData): Pr
 }
 
 export async function unlockContractorAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
-  const admin = await requireAdmin()
   const id = idOf(fd)
-  if (!id) return { error: 'Contractor not found.' }
+  const admin = await adminFor(id)
+  if (!id || !admin) return { error: id ? NOT_YOURS : 'Contractor not found.' }
   return done(await unlockContractor(admin, id), 'Account unlocked.')
 }
 
 /** Contractor list "Assign Points": Add Points or Bonus Points, optionally for a catalogue product. */
 export async function assignPointsAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
-  const admin = await requireAdmin()
   const id = idOf(fd)
-  if (!id) return { error: 'Contractor not found.' }
+  const admin = await adminFor(id)
+  if (!id || !admin) return { error: id ? NOT_YOURS : 'Contractor not found.' }
   const points = Number(fd.get('points'))
   if (!Number.isInteger(points) || points < 1 || points > 10_000_000) return { error: 'Enter whole points of 1 or more.' }
   const type = String(fd.get('pointType')) === 'bonus' ? 'Bonus Points' : 'Add Points'
@@ -251,8 +281,9 @@ export async function bulkAdjustPointsAction(_: AdminActionState, fd: FormData):
 }
 
 export async function assignGiftAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
-  const admin = await requireAdmin()
   const id = idOf(fd)
+  const admin = await adminFor(id)
+  if (!id || !admin) return { error: id ? NOT_YOURS : 'Contractor not found.' }
   const giftId = idOf(fd, 'giftId')
   if (!id || !giftId) return { error: 'Select a gift.' }
   const note = String(fd.get('note') ?? '').trim()
@@ -322,6 +353,29 @@ export async function archiveGiftAction(_: AdminActionState, fd: FormData): Prom
 }
 
 const REDEMPTION_STATUSES: RedemptionStatus[] = ['under_review', 'approved', 'rejected', 'ready_for_handover', 'delivered', 'completed', 'cancelled']
+
+const QUICK_REDEMPTION_STEPS = {
+  confirm: { to: 'approved', message: 'Claim confirmed.' },
+  delete: { to: 'rejected', message: 'Claim deleted. Points returned to the contractor.' },
+  deliver: { to: 'delivered', message: 'Marked as delivered.' },
+} as const satisfies Record<string, { to: RedemptionStatus; message: string }>
+
+export async function quickRedemptionAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
+  const admin = await requireAdmin()
+  const id = idOf(fd)
+  const step = QUICK_REDEMPTION_STEPS[String(fd.get('step')) as keyof typeof QUICK_REDEMPTION_STEPS]
+  if (!id || !step) return { error: 'Choose an action.' }
+  const note = step.to === 'rejected' ? 'Request declined by the store.' : null
+  try {
+    return done(await transitionRedemption(admin, id, step.to, note, null), step.message)
+  } catch (error) {
+    console.error(`Redemption ${id} -> ${step.to} failed`, error)
+    if (error instanceof InsufficientBalanceError || /balance negative/i.test(String((error as Error)?.message))) {
+      return { error: "The contractor's reserved points don't cover this claim. Check their balance, then try again." }
+    }
+    return { error: 'Could not update this claim. Reload the page and try again.' }
+  }
+}
 
 export async function redemptionAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
   const admin = await requireAdmin()
@@ -398,6 +452,15 @@ export async function saveAppContentAction(_: AdminActionState, fd: FormData): P
   return done(result, 'Contractor app content saved.')
 }
 
+export async function saveReferralSettingsAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
+  const admin = await requireAdmin()
+  const parsed = parse(referralSettingsSchema, { ...entries(fd), enabled: fd.get('enabled') === 'on' })
+  if ('error' in parsed) return { error: parsed.error }
+  const result = await saveReferralSettings(admin, parsed.data)
+  revalidatePath('/contractor', 'layout')
+  return done(result, 'Referral settings saved.')
+}
+
 // Product catalogue -----------------------------------------------------------
 
 export async function saveCategoryAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
@@ -430,9 +493,9 @@ export async function saveProductAction(_: AdminActionState, fd: FormData): Prom
 // Contractor targets & account ledger ------------------------------------------
 
 export async function saveTargetAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
-  const admin = await requireAdmin()
   const contractorId = idOf(fd, 'contractorId')
-  if (!contractorId) return { error: 'Contractor not found.' }
+  const admin = await adminFor(contractorId)
+  if (!contractorId || !admin) return { error: contractorId ? NOT_YOURS : 'Contractor not found.' }
   const parsed = parse(targetSchema, entries(fd))
   if ('error' in parsed) return { error: parsed.error }
   const id = idOf(fd)
@@ -440,9 +503,9 @@ export async function saveTargetAction(_: AdminActionState, fd: FormData): Promi
 }
 
 export async function saveAccountEntryAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
-  const admin = await requireAdmin()
   const contractorId = idOf(fd, 'contractorId')
-  if (!contractorId) return { error: 'Contractor not found.' }
+  const admin = await adminFor(contractorId)
+  if (!contractorId || !admin) return { error: contractorId ? NOT_YOURS : 'Contractor not found.' }
   const parsed = parse(accountEntrySchema, entries(fd))
   if ('error' in parsed) return { error: parsed.error }
   const id = idOf(fd)
@@ -520,18 +583,18 @@ function todayIst() {
 }
 
 export async function listContractorPhotosAction(contractorId: number): Promise<ContractorPhoto[]> {
-  await requireAdmin()
   if (!Number.isInteger(contractorId) || contractorId <= 0) return []
+  if (!(await adminFor(contractorId))) return []
   return listContractorPhotos(contractorId)
 }
 
 /** Uploads one photo (the dialog calls this once per photo). */
 export async function uploadContractorPhotoAction(fd: FormData): Promise<{ ok: true; photo: ContractorPhoto } | { ok: false; error: string }> {
   try {
-    const admin = await requireAdmin()
     const contractorId = idOf(fd, 'contractorId')
+    const admin = await adminFor(contractorId)
     const file = fd.get('photo')
-    if (!contractorId) return { ok: false, error: 'Contractor not found.' }
+    if (!contractorId || !admin) return { ok: false, error: contractorId ? NOT_YOURS : 'Contractor not found.' }
     if (!isUploadedFile(file)) return { ok: false, error: 'Choose a photo.' }
     const caption = String(fd.get('caption') ?? '').trim().slice(0, 200) || null
     // The date is the one stamped on the picture in the browser; it must be today or yesterday (time zones).
@@ -548,8 +611,9 @@ export async function uploadContractorPhotoAction(fd: FormData): Promise<{ ok: t
 }
 
 export async function finishContractorPhotoUploadAction(contractorId: number, count: number, caption: string) {
-  const admin = await requireAdmin()
   if (!Number.isInteger(contractorId) || contractorId <= 0 || !Number.isInteger(count)) return { ok: false as const }
+  const admin = await adminFor(contractorId)
+  if (!admin) return { ok: false as const }
   await finishContractorPhotoUpload(admin, contractorId, Math.min(count, 100), caption.trim().slice(0, 200) || null)
   revalidatePath('/contractor/gallery')
   return { ok: true as const }
@@ -558,7 +622,44 @@ export async function finishContractorPhotoUploadAction(contractorId: number, co
 export async function deleteContractorPhotoAction(photoId: number) {
   const admin = await requireAdmin()
   if (!Number.isInteger(photoId) || photoId <= 0) return { ok: false as const, error: 'Photo not found.' }
+  const owner = await photoOwner(photoId)
+  if (owner === null) return { ok: false as const, error: 'Photo not found.' }
+  if (!(await canManageContractor(admin, owner))) return { ok: false as const, error: NOT_YOURS }
   const r = await deleteContractorPhoto(admin, photoId)
   revalidatePath('/contractor/gallery')
   return r
+}
+
+// Admins & profile ----------------------------------------------------------------
+
+export async function saveProfileAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
+  const admin = await requireAdmin()
+  const upload = await uploadImage(fd, 'photoFile', admin.adminId)
+  if (upload && 'error' in upload) return { error: upload.error }
+  const photoUrl = upload?.url ?? (String(fd.get('photoUrl') ?? '').trim().slice(0, 300) || null)
+  return done(await updateOwnProfile(admin, { name: String(fd.get('name') ?? '') }, photoUrl), 'Profile saved.')
+}
+
+export async function saveAdminAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
+  const admin = await requireAdmin({ superAdmin: true })
+  const id = idOf(fd)
+  const upload = await uploadImage(fd, 'photoFile', admin.adminId)
+  if (upload && 'error' in upload) return { error: upload.error }
+  const photoUrl = upload?.url ?? (String(fd.get('photoUrl') ?? '').trim().slice(0, 300) || null)
+  if (!id) {
+    const parsed = parse(createAdminSchema, entries(fd))
+    if ('error' in parsed) return { error: parsed.error }
+    return done(await createAdmin(admin, parsed.data, photoUrl), 'Admin added.')
+  }
+  const parsed = parse(updateAdminSchema, entries(fd))
+  if ('error' in parsed) return { error: parsed.error }
+  return done(await updateAdmin(admin, id, parsed.data, photoUrl), 'Admin updated.')
+}
+
+export async function adminStatusAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
+  const admin = await requireAdmin({ superAdmin: true })
+  const id = idOf(fd)
+  const status = String(fd.get('status'))
+  if (!id || (status !== 'active' && status !== 'disabled')) return { error: 'Invalid request.' }
+  return done(await setAdminStatus(admin, id, status), status === 'active' ? 'Admin enabled.' : 'Admin disabled and signed out.')
 }
