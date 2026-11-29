@@ -129,8 +129,8 @@ export async function awardReferralOnApproval(conn: PoolConnection, contractorId
   return pushIds
 }
 
-export function pushReferralNotifications(ids: number[]) {
-  for (const id of ids) queuePushNotification(id)
+export async function pushReferralNotifications(ids: number[]) {
+  await Promise.all(ids.map((id) => queuePushNotification(id)))
 }
 
 export type ReferralStatus = 'pending' | 'joined' | 'not_approved'

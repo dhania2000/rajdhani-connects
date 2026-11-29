@@ -26,16 +26,44 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' }
   }
   const title = data.title || 'Rajdhani Connects'
+  // Every notification gets its own tag and always alerts (sound / vibration), so a new message is
+  // never added silently. Whether Android also shows it as a pop-up on top of the screen (like
+  // WhatsApp) is the phone's "Pop on screen" setting for this app; the Profile page explains it.
+  const url = data.url || '/contractor/notifications'
+  const full = {
+    body: data.body || '',
+    // The app logo (follows the logo uploaded in App Content Control).
+    icon: '/brand-icon/192',
+    // Small white status-bar icon; Android tints it (a full-colour picture shows as a grey square).
+    badge: '/icons/badge-96.png',
+    tag: data.tag || `rc-${Date.now()}`,
+    renotify: true,
+    silent: false,
+    vibrate: [200, 100, 200],
+    timestamp: Date.now(),
+    data: { url },
+  }
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body: data.body || '',
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      tag: data.tag,
-      renotify: Boolean(data.tag),
-      vibrate: [120, 60, 120],
-      data: { url: data.url || '/contractor/notifications' },
-    }),
+    (async () => {
+      let status = 'shown'
+      let error = ''
+      try {
+        await self.registration.showNotification(title, full)
+      } catch (e) {
+        // Some phones reject an option; never lose the message: show a plain one instead.
+        error = String((e && e.message) || e)
+        try {
+          await self.registration.showNotification(title, { body: full.body, icon: '/icons/icon-192.png', data: { url } })
+          status = 'fallback'
+        } catch (e2) {
+          status = 'failed'
+          error += ' / ' + String((e2 && e2.message) || e2)
+        }
+      }
+      // Tell an open app page that this phone really received the push (used by "Send test notification").
+      const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      for (const page of pages) page.postMessage({ type: 'rc-push-received', status, error, tag: full.tag })
+    })(),
   )
 })
 

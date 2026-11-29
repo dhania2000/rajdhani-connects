@@ -359,7 +359,7 @@ export async function changeContractorStatus(admin: AdminSession, contractorId: 
     const referralPushIds = action === 'approve' ? await awardReferralOnApproval(conn, contractorId) : []
     return { ok: true as const, referralPushIds }
   })
-  if (outcome.ok) pushReferralNotifications(outcome.referralPushIds)
+  if (outcome.ok) await pushReferralNotifications(outcome.referralPushIds)
   if (outcome.ok && rule.revoke) await revokeAllSessions('contractor', contractorId)
   return outcome
 }

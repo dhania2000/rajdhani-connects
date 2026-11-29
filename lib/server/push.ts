@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
-import { after } from 'next/server'
 import * as webpushNamespace from 'web-push'
-import { execute, query, queryOne } from './db'
+import { execute, query, queryOne, runAfterCommit } from './db'
 
 // web-push is CommonJS: depending on the bundler its API is on the namespace or on `default`.
 const webpush = ((webpushNamespace as unknown as { default?: typeof webpushNamespace }).default ??
@@ -38,7 +37,18 @@ const globalForPush = globalThis as unknown as {
 
 function ensurePushTables() {
   globalForPush.rtsPushTables ??= (async () => {
-    for (const ddl of PUSH_TABLES_DDL) await execute(ddl)
+    for (const ddl of PUSH_TABLES_DDL) {
+      try {
+        await execute(ddl)
+      } catch (error) {
+        // Some hosted databases refuse the foreign key (e.g. a different engine or column type on
+        // contractors). The table works without it, so retry once without the constraint.
+        if (!ddl.includes('CONSTRAINT')) throw error
+        console.error('Push table with foreign key failed, retrying without it', (error as Error).message)
+        // The CONSTRAINT clause is the last line before ") ENGINE=", so drop that whole line.
+        await execute(ddl.replace(/,\s*CONSTRAINT [^\n]*/, ''))
+      }
+    }
   })().catch((error) => {
     globalForPush.rtsPushTables = undefined
     throw error
@@ -183,18 +193,22 @@ export interface TestPushResult {
 const isDeadSubscription = (status?: number) => status === 401 || status === 403 || status === 404 || status === 410
 
 /** Sends a one-off test message to this contractor's own devices and explains any failure. */
-export async function sendTestPush(contractorId: number): Promise<TestPushResult> {
+export async function sendTestPush(contractorId: number, endpoint?: string): Promise<TestPushResult> {
   const keys = await getVapidKeys()
   await ensurePushTables()
+  // With an endpoint, only this phone is tested (otherwise "sent" could mean an old device).
   const subs = await query<{ id: number; endpoint: string; p256dh: string; auth: string }>(
-    'SELECT id, endpoint, p256dh, auth FROM contractor_push_subscriptions WHERE contractor_id = ?',
-    [contractorId],
+    endpoint
+      ? 'SELECT id, endpoint, p256dh, auth FROM contractor_push_subscriptions WHERE contractor_id = ? AND endpoint_hash = ?'
+      : 'SELECT id, endpoint, p256dh, auth FROM contractor_push_subscriptions WHERE contractor_id = ?',
+    endpoint ? [contractorId, hashEndpoint(endpoint)] : [contractorId],
   )
   const payload = JSON.stringify({
     title: 'Rajdhani Connects',
     body: 'Phone notifications are working. You will get rewards and offer updates here.',
     url: '/contractor/notifications',
-    tag: 'test-notification',
+    // Unique tag so every test alerts again instead of silently replacing the previous one.
+    tag: `test-notification-${Date.now()}`,
   })
   const options = {
     vapidDetails: {
@@ -239,14 +253,14 @@ export async function sendTestPush(contractorId: number): Promise<TestPushResult
 }
 
 /**
- * Queues phone delivery for a notification. Callers usually run inside a DB transaction, so
- * delivery waits until the response is sent, by which point the rows are committed.
+ * Sends the phone push for a saved notification. Inside a DB transaction it is sent right after the
+ * commit, before the transaction call returns; outside one it is sent straight away. Either way it
+ * finishes while the request is still running: the old after()-the-response approach never ran on
+ * hosts that pause the app once the response is sent (Hostinger), so pushes were silently lost.
+ * Returns a promise callers outside a transaction can await.
  */
-export function queuePushNotification(notificationId: number) {
-  const run = () => deliverPushNotification(notificationId).catch((error) => console.error('Push queue failed', error))
-  try {
-    after(run)
-  } catch {
-    setTimeout(run, 1500)
-  }
+export function queuePushNotification(notificationId: number): Promise<void> {
+  const run = () => deliverPushNotification(notificationId).catch((error) => console.error('Push delivery failed', notificationId, error))
+  if (runAfterCommit(run)) return Promise.resolve()
+  return run()
 }

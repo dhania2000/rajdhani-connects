@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { runCatalogueSeeds } from './catalogue-seed'
 import mysql, { type Pool, type PoolConnection, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise'
 
@@ -284,20 +285,42 @@ export async function execute(sql: string, params: unknown[] = [], conn?: Conn):
   return result
 }
 
+const transactionScope = new AsyncLocalStorage<{ afterCommit: (() => Promise<unknown>)[] }>()
+const AFTER_COMMIT_MAX_MS = 10_000
+
+/**
+ * Runs `job` once the current transaction has committed, before withTransaction returns (so the
+ * request is still alive: some hosts, like Hostinger, stop work that runs after the response).
+ * Returns false when there is no open transaction; the caller should then run the job itself.
+ */
+export function runAfterCommit(job: () => Promise<unknown>) {
+  const scope = transactionScope.getStore()
+  if (!scope) return false
+  scope.afterCommit.push(job)
+  return true
+}
+
 export async function withTransaction<T>(fn: (conn: PoolConnection) => Promise<T>): Promise<T> {
   await ensureSchema()
   const conn = await getPool().getConnection()
+  const scope = { afterCommit: [] as (() => Promise<unknown>)[] }
+  let result: T
   try {
     await conn.beginTransaction()
-    const result = await fn(conn)
+    result = await transactionScope.run(scope, () => fn(conn))
     await conn.commit()
-    return result
   } catch (error) {
     await conn.rollback()
     throw error
   } finally {
     conn.release()
   }
+  if (scope.afterCommit.length) {
+    // Never let a slow push service hold the response for long, and never fail the action.
+    const all = Promise.allSettled(scope.afterCommit.map((job) => job()))
+    await Promise.race([all, new Promise((resolve) => setTimeout(resolve, AFTER_COMMIT_MAX_MS))])
+  }
+  return result
 }
 
 export function isDuplicateKeyError(error: unknown) {

@@ -69,8 +69,6 @@ export function ProfileView({ referralSlot }: { referralSlot?: React.ReactNode }
 
       {referralSlot}
 
-      <PhoneNotificationsCard />
-
       <section className="overflow-hidden rounded-xl bg-white shadow-[0_1px_4px_rgba(28,35,64,0.08)]" aria-label="Settings">
         <MenuRow icon={Languages} label="Language" value={language.native} onClick={() => setLanguageOpen(true)} />
         <MenuRow icon={KeyRound} label="Change Password" onClick={() => router.push('/contractor/change-password')} />
@@ -118,6 +116,9 @@ export function ProfileView({ referralSlot }: { referralSlot?: React.ReactNode }
         <MenuRow icon={Smartphone} label="Add app to home screen" onClick={() => window.dispatchEvent(new Event(SHOW_INSTALL_EVENT))} />
         <MenuRow icon={LogOut} label="Logout" danger onClick={() => setLoggingOut(true)} />
       </section>
+
+      {/* Last on the page, below Logout. */}
+      <PhoneNotificationsCard />
 
       <LanguageDialog open={languageOpen} onOpenChange={setLanguageOpen} />
 
