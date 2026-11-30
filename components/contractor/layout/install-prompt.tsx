@@ -27,10 +27,16 @@ function isIos() {
   return /iphone|ipad|ipod/i.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1)
 }
 
-type BrowserKind = 'samsung' | 'firefox' | 'opera' | 'edge' | 'chrome' | 'other'
+type BrowserKind = 'inapp' | 'samsung' | 'firefox' | 'opera' | 'edge' | 'chrome' | 'other'
+
+function isMobile() {
+  return /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) || isIos()
+}
 
 function browserKind(): BrowserKind {
   const ua = navigator.userAgent
+  // Links opened inside WhatsApp, Instagram, Facebook etc. run in a built-in viewer that cannot add shortcuts.
+  if (/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\/|Snapchat|GSA\//i.test(ua) && !/SamsungBrowser/i.test(ua)) return 'inapp'
   if (/SamsungBrowser/i.test(ua)) return 'samsung'
   if (/Firefox|FxiOS/i.test(ua)) return 'firefox'
   if (/OPR|Opera/i.test(ua)) return 'opera'
@@ -41,12 +47,24 @@ function browserKind(): BrowserKind {
 
 /** Menu steps for browsers that don't offer a one-tap install button. */
 const manualSteps: Record<BrowserKind, [string, string]> = {
+  inapp: ['This page is open inside another app (like WhatsApp). Tap the menu (three dots) at the top right.', 'Choose "Open in Chrome" (or your browser), then add it to the Home screen from there.'],
   samsung: ['Tap the menu button (three lines) at the bottom of Samsung Internet.', 'Choose "Add page to", then "Home screen" (or "Add to Home screen").'],
   chrome: ['Tap the menu button (three dots) at the top right of Chrome.', 'Choose "Add to Home screen" or "Install app".'],
   edge: ['Tap the menu button (three dots) at the bottom of Edge.', 'Choose "Add to phone" or "Add to Home screen".'],
   firefox: ['Tap the menu button (three dots) in Firefox.', 'Choose "Install" or "Add to Home screen".'],
   opera: ['Tap the menu button in Opera.', 'Choose "Add to" then "Home screen".'],
   other: ["Open your browser's menu.", 'Choose "Add to Home screen" or "Install app".'],
+}
+
+/** The same steps on a computer, where the app is installed to the desktop / taskbar instead. */
+const desktopSteps: Record<BrowserKind, [string, string]> = {
+  inapp: ["Open this page in Chrome or Edge.", 'Then use the browser menu to install it as an app.'],
+  samsung: ["Open your browser's menu.", 'Choose "Install app".'],
+  chrome: ['Click the install icon at the right end of the address bar, or the menu (three dots) at the top right.', 'Choose "Cast, save and share", then "Install page as app".'],
+  edge: ['Click the menu (three dots) at the top right of Edge.', 'Choose "Apps", then "Install this site as an app".'],
+  firefox: ['Firefox on a computer cannot install sites as apps.', 'Press Ctrl+D to bookmark it, or open this page in Chrome or Edge to install it.'],
+  opera: ["Click Opera's menu.", 'Choose "Install app" if offered, or bookmark the page.'],
+  other: ['On a Mac in Safari: open the File menu.', 'Choose "Add to Dock". In other browsers, use the menu to install the app or bookmark the page.'],
 }
 
 function snoozed(key: string) {
@@ -92,11 +110,13 @@ export function InstallPromptCard({
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null)
   const [mode, setMode] = useState<'hidden' | 'prompt' | 'ios' | 'manual'>('hidden')
   const [browser, setBrowser] = useState<BrowserKind>('other')
+  const [mobile, setMobile] = useState(true)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
     setBrowser(browserKind())
+    setMobile(isMobile())
     if (isStandalone()) return
 
     let gotPrompt = false
@@ -115,9 +135,9 @@ export function InstallPromptCard({
 
     let timer: ReturnType<typeof setTimeout> | undefined
     if (isIos() && !snoozed(storageKey)) timer = setTimeout(() => setMode('ios'), 1500)
-    // Samsung Internet, Firefox and others may never fire the one-tap install event:
-    // show the menu steps instead so the popup still appears on every phone browser.
-    else if (/android/i.test(navigator.userAgent) && !snoozed(storageKey))
+    // Samsung Internet, Firefox, in-app viewers and computer browsers may never fire the one-tap
+    // install event: show the menu steps instead so the popup still appears in every browser.
+    else if (!snoozed(storageKey))
       timer = setTimeout(() => {
         if (!gotPrompt && !isStandalone()) setMode('manual')
       }, 4000)
@@ -160,6 +180,10 @@ export function InstallPromptCard({
       setDeferred(null)
       if (outcome === 'accepted') setMode('hidden')
       else dismiss()
+    } catch {
+      // Some browsers refuse the one-tap prompt (already used, or not allowed): show the menu steps.
+      setDeferred(null)
+      setMode('manual')
     } finally {
       setBusy(false)
     }
@@ -214,12 +238,12 @@ export function InstallPromptCard({
           <p className="flex items-start gap-1.5">
             <span className="font-semibold">1.</span>
             <span>
-              {manualSteps[browser][0]} <EllipsisVertical className="inline size-4 align-text-bottom text-info" aria-hidden="true" />
+              {(mobile ? manualSteps : desktopSteps)[browser][0]} <EllipsisVertical className="inline size-4 align-text-bottom text-info" aria-hidden="true" />
             </span>
           </p>
           <p className="mt-1 flex items-start gap-1.5">
             <span className="font-semibold">2.</span>
-            <span>{manualSteps[browser][1]}</span>
+            <span>{(mobile ? manualSteps : desktopSteps)[browser][1]}</span>
           </p>
           <button type="button" onClick={dismiss} className="mt-2.5 h-9 w-full rounded-lg bg-white text-sm font-semibold text-ink shadow-xs">
             Got it

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import type { z } from 'zod'
 import { requireAdmin } from '@/lib/server/auth'
 import { InsufficientBalanceError } from '@/lib/server/ledger'
+import { passwordPolicyError } from '@/lib/server/passwords'
 import { completeCartRequest, saveCartRequestItems, setCartRequestStatus, type CartLineEdit } from '@/lib/server/enquiries'
 import { isUploadedFile, saveImageUpload } from '@/lib/server/media'
 import { referralSettingsSchema, saveReferralSettings } from '@/lib/server/referrals'
@@ -212,10 +213,21 @@ export async function resetPasswordAction(_: AdminActionState, fd: FormData): Pr
   const id = idOf(fd)
   const admin = await adminFor(id)
   if (!id || !admin) return { error: id ? NOT_YOURS : 'Contractor not found.' }
-  const result = await resetContractorPassword(admin, id)
+  const newPassword = String(fd.get('newPassword') ?? '')
+  if (newPassword) {
+    if (newPassword.trim() !== newPassword) return { error: 'The password cannot start or end with a space.' }
+    if (newPassword.length < 4) return { error: 'Use at least 4 characters for the new password.' }
+    const policy = passwordPolicyError(newPassword)
+    if (policy) return { error: policy }
+  }
+  const result = await resetContractorPassword(admin, id, newPassword || undefined)
   if (!result.ok) return { error: result.error }
   revalidatePath('/admin', 'layout')
-  return { ok: true, message: 'Password reset. All sessions were signed out.', credentials: result.credentials }
+  return {
+    ok: true,
+    message: newPassword ? 'New password saved. The contractor was signed out everywhere.' : 'Password reset to the mobile number. All sessions were signed out.',
+    credentials: result.credentials,
+  }
 }
 
 export async function unlockContractorAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {

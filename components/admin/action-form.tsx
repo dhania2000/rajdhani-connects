@@ -107,10 +107,14 @@ export function ActionForm({
             <dd className="font-mono">{state.credentials.contractorCode}</dd>
             <dt className="text-ink-muted">Username</dt>
             <dd className="font-mono">{state.credentials.username}</dd>
-            <dt className="text-ink-muted">Temporary password</dt>
+            <dt className="text-ink-muted">{state.credentials.mustChangePassword === false ? 'Password' : 'Temporary password'}</dt>
             <dd className="font-mono">{state.credentials.temporaryPassword}</dd>
           </dl>
-          <p className="mt-2 text-xs text-ink-muted">The contractor must change this password on first login.</p>
+          <p className="mt-2 text-xs text-ink-muted">
+            {state.credentials.mustChangePassword === false
+              ? 'The contractor can log in with this password straight away.'
+              : 'The contractor must change this password on first login.'}
+          </p>
         </div>
       ) : null}
     </form>

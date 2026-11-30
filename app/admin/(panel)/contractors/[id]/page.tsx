@@ -104,7 +104,7 @@ export default async function ContractorDetailPage({ params }: { params: Promise
           <AlertTriangle className="size-7 shrink-0 text-lux-amber" aria-hidden="true" />
           <p className="flex-1 text-pretty text-[15px] text-lux-ink">
             <span className="font-bold">Password reset requested</span> on {fmtDate(c.reset_requested_at)}. Use{' '}
-            <span className="font-bold">Reset password</span> in Account actions to set it back to the registered mobile number.
+            <span className="font-bold">Change password</span> in Account actions to set a new password or reset it to the registered mobile number.
           </p>
         </div>
       ) : null}
@@ -132,9 +132,26 @@ export default async function ContractorDetailPage({ params }: { params: Promise
                   <input type="hidden" name="action" value="verify" />
                 </ActionForm>
               ) : null}
-              <ActionForm action={resetPasswordAction} submitLabel="Reset password" submitVariant="outline" inline>
-                <input type="hidden" name="id" value={c.id} />
-              </ActionForm>
+              <FormDialog
+                triggerLabel="Change password"
+                title={`Change password for ${c.name}`}
+                description="Type a new password, or leave it empty to reset it to the registered mobile number. The contractor is signed out on every phone."
+                variant="edit"
+              >
+                <ActionForm action={resetPasswordAction} submitLabel="Save password">
+                  <input type="hidden" name="id" value={c.id} />
+                  <TextInput
+                    label="New password"
+                    name="newPassword"
+                    type="text"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={72}
+                    placeholder={`Leave empty to use ${c.mobile}`}
+                    hint="Visible on purpose so you can share it with the contractor. Empty = mobile number, which they must change at next login."
+                  />
+                </ActionForm>
+              </FormDialog>
               {Number(c.locked) ? (
                 <ActionForm action={unlockContractorAction} submitLabel="Unlock account" submitVariant="outline" inline>
                   <input type="hidden" name="id" value={c.id} />

@@ -81,6 +81,8 @@ export interface IssuedCredentials {
   mobile: string
   username: string
   temporaryPassword: string
+  /** False when an admin set a password of their choice: the contractor is not forced to change it. */
+  mustChangePassword?: boolean
 }
 
 // Store policy: the registered mobile number is both the username and the first password.
@@ -439,21 +441,26 @@ export async function requestContractorPasswordReset(mobileNumber: string) {
   })
 }
 
-export async function resetContractorPassword(admin: AdminSession, contractorId: number) {
+/**
+ * Sets a contractor's password. With `newPassword` the admin's chosen password is used as is;
+ * without it the password goes back to the registered mobile number and must be changed at next login.
+ */
+export async function resetContractorPassword(admin: AdminSession, contractorId: number, newPassword?: string) {
   const contractor = await queryOne<{ name: string; mobile: string; contractor_code: string; username: string }>(
     `SELECT c.name, c.mobile, c.contractor_code, cc.username
      FROM contractors c JOIN contractor_credentials cc ON cc.contractor_id = c.id WHERE c.id = ?`,
     [contractorId],
   )
   if (!contractor) return { ok: false as const, error: 'Contractor not found.' }
-  const temporaryPassword = contractor.mobile
+  const temporaryPassword = newPassword || contractor.mobile
+  const mustChangePassword = !newPassword
   const hash = await hashPassword(temporaryPassword)
   await withTransaction(async (conn) => {
     await execute(
-      `UPDATE contractor_credentials SET password_hash = ?, must_change_password = 1, failed_attempts = 0, locked_until = NULL,
-           reset_requested_at = NULL
+      `UPDATE contractor_credentials SET password_hash = ?, must_change_password = ?, failed_attempts = 0, locked_until = NULL,
+           reset_requested_at = NULL, password_changed_at = UTC_TIMESTAMP()
        WHERE contractor_id = ?`,
-      [hash, contractorId],
+      [hash, mustChangePassword ? 1 : 0, contractorId],
       conn,
     )
     await execute(
@@ -468,7 +475,7 @@ export async function resetContractorPassword(admin: AdminSession, contractorId:
         action: 'contractor.password_reset',
         entityType: 'contractor',
         entityId: contractorId,
-        summary: `Reset password for ${contractor.name}`,
+        summary: newPassword ? `Set a new password for ${contractor.name}` : `Reset password for ${contractor.name}`,
       },
       conn,
     )
@@ -483,6 +490,7 @@ export async function resetContractorPassword(admin: AdminSession, contractorId:
       mobile: contractor.mobile,
       username: contractor.username,
       temporaryPassword,
+      mustChangePassword,
     } satisfies IssuedCredentials,
   }
 }
@@ -620,9 +628,20 @@ export async function listContractors(filters: ContractorListFilters, admin: Pic
   const where: string[] = [scope.sql]
   const params: unknown[] = [...scope.params]
   if (filters.q) {
-    where.push('(c.name LIKE ? OR c.mobile LIKE ? OR c.contractor_code LIKE ? OR cc.username LIKE ? OR c.area LIKE ?)')
     const like = `%${filters.q.replace(/[%_\\]/g, '\\$&')}%`
-    params.push(like, like, like, like, like)
+    // Phone numbers are matched on digits only, so "+91 91665 84717", "091665-84717" and
+    // "9166584717" all find the same contractor (main or alternate number).
+    let digits = filters.q.replace(/\D/g, '')
+    if (digits.length > 10 && /^(91|0)/.test(digits)) digits = digits.slice(-10)
+    const phoneLike = digits.length >= 3 && /^[\d\s+()-]+$/.test(filters.q.trim()) ? `%${digits}%` : null
+    const cleanPhone = (col: string) => `REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(${col}, ''), ' ', ''), '-', ''), '+', ''), '.', '')`
+    where.push(
+      `(c.name LIKE ? OR c.mobile LIKE ? OR c.alternate_mobile LIKE ? OR c.contractor_code LIKE ? OR cc.username LIKE ? OR c.area LIKE ?${
+        phoneLike ? ` OR ${cleanPhone('c.mobile')} LIKE ? OR ${cleanPhone('c.alternate_mobile')} LIKE ?` : ''
+      })`,
+    )
+    params.push(like, like, like, like, like, like)
+    if (phoneLike) params.push(phoneLike, phoneLike)
   }
   if (filters.status && ['pending_approval', 'active', 'suspended', 'inactive', 'archived'].includes(filters.status)) {
     where.push('c.account_status = ?')
