@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { EllipsisVertical, ExternalLink, PlusSquare, Share, X } from 'lucide-react'
+import { EllipsisVertical, Menu, PlusSquare, Share, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useContractor } from '@/components/contractor/contractor-store'
 import { cn } from '@/lib/utils'
@@ -63,22 +63,12 @@ function isGoogleChrome() {
   return brands ? brands.some((b) => b.brand === 'Google Chrome') : true
 }
 
-/** Android link that opens this same page in Google Chrome (or stays here if Chrome isn't installed). */
-function openInChromeUrl() {
-  const { host, pathname, search, href } = window.location
-  return `intent://${host}${pathname}${search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(href)};end`
-}
-
-function isAndroid() {
-  return /android/i.test(navigator.userAgent)
-}
-
 /** Menu steps for browsers that don't offer a one-tap install button. */
 const manualSteps: Record<BrowserKind, [string, string]> = {
   inapp: ['This page is open inside another app (like WhatsApp). Tap the menu (three dots) at the top right.', 'Choose "Open in Chrome" (or your browser), then add it to the Home screen from there.'],
   samsung: [
-    'Tap the menu button (three lines) at the bottom of Samsung Internet, then "Add page to" > "Home screen".',
-    'If no icon appears on the Home screen, your phone is blocking shortcuts from Samsung Internet: tap "Open in Chrome" below and add it from Chrome.',
+    'Tap the menu button (three lines) at the bottom right of Samsung Internet.',
+    'Tap "Add page to", then "Home screen", then "Add". (If you see an install icon in the address bar, you can tap that instead.)',
   ],
   chrome: ['Tap the menu button (three dots) at the top right of Chrome.', 'Choose "Add to Home screen" or "Install app".'],
   edge: ['Tap the menu button (three dots) at the bottom of Edge.', 'Choose "Add to phone" or "Add to Home screen".'],
@@ -86,7 +76,7 @@ const manualSteps: Record<BrowserKind, [string, string]> = {
   opera: ['Tap the menu button in Opera.', 'Choose "Add to" then "Home screen".'],
   other: [
     `Open your browser's menu and choose "Add to Home screen" if it is there.`,
-    `Many phone browsers (like "Internet") don't have it: tap "Open in Chrome" below and add the shortcut from Chrome.`,
+    `If it is not in the menu, look under "Add page to" or "Bookmarks", or use Chrome to add the shortcut.`,
   ],
 }
 
@@ -145,14 +135,12 @@ export function InstallPromptCard({
   const [mode, setMode] = useState<'hidden' | 'prompt' | 'ios' | 'manual'>('hidden')
   const [browser, setBrowser] = useState<BrowserKind>('other')
   const [mobile, setMobile] = useState(true)
-  const [android, setAndroid] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
     setBrowser(browserKind())
     setMobile(isMobile())
-    setAndroid(isAndroid())
     if (isStandalone()) return
 
     let gotPrompt = false
@@ -274,32 +262,28 @@ export function InstallPromptCard({
           <p className="flex items-start gap-1.5">
             <span className="font-semibold">1.</span>
             <span>
-              {(mobile ? manualSteps : desktopSteps)[browser][0]} <EllipsisVertical className="inline size-4 align-text-bottom text-info" aria-hidden="true" />
+              {(mobile ? manualSteps : desktopSteps)[browser][0]}{' '}
+              {browser === 'samsung' ? (
+                <Menu className="inline size-4 align-text-bottom text-info" aria-hidden="true" />
+              ) : (
+                <EllipsisVertical className="inline size-4 align-text-bottom text-info" aria-hidden="true" />
+              )}
             </span>
           </p>
           <p className="mt-1 flex items-start gap-1.5">
             <span className="font-semibold">2.</span>
             <span>{(mobile ? manualSteps : desktopSteps)[browser][1]}</span>
           </p>
-          {android && (browser === 'other' || browser === 'inapp' || browser === 'samsung' || browser === 'firefox' || browser === 'opera') ? (
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
-              <button type="button" onClick={dismiss} className="h-10 rounded-lg bg-white text-sm font-semibold text-ink shadow-xs">
-                Not now
-              </button>
-              <a
-                href={openInChromeUrl()}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-strong text-sm font-semibold text-white"
-              >
-                <ExternalLink className="size-4" aria-hidden="true" />
-                Open in Chrome
-              </a>
-              <p className="col-span-2 text-[11px] text-ink-muted">You may need to log in once in Chrome.</p>
-            </div>
-          ) : (
-            <button type="button" onClick={dismiss} className="mt-2.5 h-9 w-full rounded-lg bg-white text-sm font-semibold text-ink shadow-xs">
-              Got it
-            </button>
-          )}
+          {browser === 'samsung' && mobile ? (
+            <p className="mt-2 rounded-md bg-white/70 p-2 text-[11.5px] leading-snug text-ink-muted">
+              Added but no icon on the Home screen? Your phone is blocking shortcuts from Samsung Internet. Open phone
+              Settings &gt; Apps &gt; Samsung Internet &gt; Permissions (or Other permissions) and allow &quot;Home screen
+              shortcuts&quot;, then add it again.
+            </p>
+          ) : null}
+          <button type="button" onClick={dismiss} className="mt-2.5 h-9 w-full rounded-lg bg-white text-sm font-semibold text-ink shadow-xs">
+            Got it
+          </button>
         </div>
       ) : (
         <div className="mt-3 rounded-lg bg-app-bg p-3 text-[12px] leading-relaxed text-ink">
