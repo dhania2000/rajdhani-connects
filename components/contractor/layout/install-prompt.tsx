@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { EllipsisVertical, PlusSquare, Share, X } from 'lucide-react'
+import { EllipsisVertical, ExternalLink, PlusSquare, Share, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useContractor } from '@/components/contractor/contractor-store'
 import { cn } from '@/lib/utils'
@@ -37,23 +37,57 @@ function browserKind(): BrowserKind {
   const ua = navigator.userAgent
   // Links opened inside WhatsApp, Instagram, Facebook etc. run in a built-in viewer that cannot add shortcuts.
   if (/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\/|Snapchat|GSA\//i.test(ua) && !/SamsungBrowser/i.test(ua)) return 'inapp'
-  if (/SamsungBrowser/i.test(ua)) return 'samsung'
+  if (/SamsungBrowser/i.test(ua) || hasBrand('Samsung Internet')) return 'samsung'
   if (/Firefox|FxiOS/i.test(ua)) return 'firefox'
   if (/OPR|Opera/i.test(ua)) return 'opera'
   if (/EdgA|Edg\//i.test(ua)) return 'edge'
-  if (/Chrome|CriOS/i.test(ua)) return 'chrome'
+  if (/CriOS/i.test(ua)) return 'chrome'
+  if (/Chrome/i.test(ua)) return isGoogleChrome() ? 'chrome' : 'other'
   return 'other'
+}
+
+/**
+ * Phone makers' own browsers ("Internet" on Vivo, Oppo/Realme, Mi and others) are built on Chrome
+ * and call themselves Chrome, but most have no "Add to Home screen". Real Google Chrome lists
+ * "Google Chrome" in its brands and adds no extra browser name to the user agent.
+ */
+function hasBrand(name: string) {
+  const brands = (navigator as Navigator & { userAgentData?: { brands?: { brand: string }[] } }).userAgentData?.brands
+  return Boolean(brands?.some((b) => b.brand === name))
+}
+
+function isGoogleChrome() {
+  const ua = navigator.userAgent
+  if (/HeyTapBrowser|VivoBrowser|MiuiBrowser|XiaoMi\/|MiBrowser|OppoBrowser|RealmeBrowser|HuaweiBrowser|HonorBrowser|UCBrowser|YaBrowser|Puffin|Silk\/|DuckDuckGo|PHX\/|PhxBrowser|coc_coc|Veera|Kiwi|QQBrowser|Quark|AlohaBrowser|JioPages|Brave/i.test(ua)) return false
+  const brands = (navigator as Navigator & { userAgentData?: { brands?: { brand: string }[] } }).userAgentData?.brands
+  return brands ? brands.some((b) => b.brand === 'Google Chrome') : true
+}
+
+/** Android link that opens this same page in Google Chrome (or stays here if Chrome isn't installed). */
+function openInChromeUrl() {
+  const { host, pathname, search, href } = window.location
+  return `intent://${host}${pathname}${search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(href)};end`
+}
+
+function isAndroid() {
+  return /android/i.test(navigator.userAgent)
 }
 
 /** Menu steps for browsers that don't offer a one-tap install button. */
 const manualSteps: Record<BrowserKind, [string, string]> = {
   inapp: ['This page is open inside another app (like WhatsApp). Tap the menu (three dots) at the top right.', 'Choose "Open in Chrome" (or your browser), then add it to the Home screen from there.'],
-  samsung: ['Tap the menu button (three lines) at the bottom of Samsung Internet.', 'Choose "Add page to", then "Home screen" (or "Add to Home screen").'],
+  samsung: [
+    'Tap the menu button (three lines) at the bottom of Samsung Internet, then "Add page to" > "Home screen".',
+    'If no icon appears on the Home screen, your phone is blocking shortcuts from Samsung Internet: tap "Open in Chrome" below and add it from Chrome.',
+  ],
   chrome: ['Tap the menu button (three dots) at the top right of Chrome.', 'Choose "Add to Home screen" or "Install app".'],
   edge: ['Tap the menu button (three dots) at the bottom of Edge.', 'Choose "Add to phone" or "Add to Home screen".'],
   firefox: ['Tap the menu button (three dots) in Firefox.', 'Choose "Install" or "Add to Home screen".'],
   opera: ['Tap the menu button in Opera.', 'Choose "Add to" then "Home screen".'],
-  other: ["Open your browser's menu.", 'Choose "Add to Home screen" or "Install app".'],
+  other: [
+    `Open your browser's menu and choose "Add to Home screen" if it is there.`,
+    `Many phone browsers (like "Internet") don't have it: tap "Open in Chrome" below and add the shortcut from Chrome.`,
+  ],
 }
 
 /** The same steps on a computer, where the app is installed to the desktop / taskbar instead. */
@@ -111,12 +145,14 @@ export function InstallPromptCard({
   const [mode, setMode] = useState<'hidden' | 'prompt' | 'ios' | 'manual'>('hidden')
   const [browser, setBrowser] = useState<BrowserKind>('other')
   const [mobile, setMobile] = useState(true)
+  const [android, setAndroid] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
     setBrowser(browserKind())
     setMobile(isMobile())
+    setAndroid(isAndroid())
     if (isStandalone()) return
 
     let gotPrompt = false
@@ -245,9 +281,25 @@ export function InstallPromptCard({
             <span className="font-semibold">2.</span>
             <span>{(mobile ? manualSteps : desktopSteps)[browser][1]}</span>
           </p>
-          <button type="button" onClick={dismiss} className="mt-2.5 h-9 w-full rounded-lg bg-white text-sm font-semibold text-ink shadow-xs">
-            Got it
-          </button>
+          {android && (browser === 'other' || browser === 'inapp' || browser === 'samsung' || browser === 'firefox' || browser === 'opera') ? (
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <button type="button" onClick={dismiss} className="h-10 rounded-lg bg-white text-sm font-semibold text-ink shadow-xs">
+                Not now
+              </button>
+              <a
+                href={openInChromeUrl()}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-strong text-sm font-semibold text-white"
+              >
+                <ExternalLink className="size-4" aria-hidden="true" />
+                Open in Chrome
+              </a>
+              <p className="col-span-2 text-[11px] text-ink-muted">You may need to log in once in Chrome.</p>
+            </div>
+          ) : (
+            <button type="button" onClick={dismiss} className="mt-2.5 h-9 w-full rounded-lg bg-white text-sm font-semibold text-ink shadow-xs">
+              Got it
+            </button>
+          )}
         </div>
       ) : (
         <div className="mt-3 rounded-lg bg-app-bg p-3 text-[12px] leading-relaxed text-ink">
